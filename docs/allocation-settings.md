@@ -25,3 +25,31 @@ load and clock-in time, and the reason anyone was excluded.
 ("Example: CT to MSK radiologists…") for approval. Approve it as `approver@verdflow.local` on the Rules page.
 Its CT rule (priority 5) is ahead of "CT head → Neuro" (priority 10); give CT head a lower number than 5
 if head CTs should still go to neuroradiology.
+
+## Masters, teams and smart allocation
+
+**Masters → Specialties** and **Masters → Body parts** hold the lists everything else picks from.
+On **Masters → Radiologists**, tick a radiologist's specialties, the body parts they report, their
+modalities, hospitals and teams. Each **test** (Masters → Tests) has a modality and a body part, and each
+**room** picks its modalities from the Modalities master.
+
+**Masters → Teams → Create team**: enter the code and name, choose a specialty, and tick the radiologists
+who have it (only they are offered, and the API refuses anyone without it). After saving, the team's
+**Rules** panel lists the routing rules (rules for teams with the same specialty first) and the exclusion
+rules that use the specialty. Tick a rule, give it a priority, and send it for approval: it becomes a new
+rule set version that someone else approves.
+
+**Rules**: every condition is a dropdown (hospital, modality, test, priority, visit type, body part, room;
+for exclusions also radiologist, grade, specialty and the body parts they report). "Is one of" gives tick
+boxes. A routing rule can send work to several teams (the first is the main team, used for "same patient
+and specialty") and to named radiologists. Each rule shows the rules checked before and after it.
+
+**Smart allocation** (inside each routing rule): the order used to choose between radiologists who passed
+every check: same patient → same radiologist, named radiologists first, main team first, whoever clocked
+in first, least loaded. The checks always come first and cannot be turned off: on a reporting shift, not
+on a break, leave or training, signed in with a recent heartbeat and status Ready, has capacity, may report
+the modality and hospital, not excluded. A rule without its own order uses "Choosing the radiologist".
+
+**Rota**: each shift has duties: reporting, vetting, peer review (tick one or more). Only reporting shifts
+receive new studies. Peer reviews go first to radiologists rostered for peer review that day. The Vetting
+page shows who is on vetting duty now.

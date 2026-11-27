@@ -321,3 +321,36 @@ pre.hl7 {
     grid-template-columns: 1fr;
   }
 }
+
+/* Multi-select tick boxes shown as chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-width: 46rem;
+}
+.chip {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem 0.15rem 0.4rem;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chip.on {
+  border-color: var(--teal-700);
+  background: var(--teal-50);
+  color: var(--teal-900);
+}
+.chip.stale {
+  border-style: dashed;
+}
+.chip input {
+  margin: 0;
+}
+.field-wide {
+  flex-basis: 100%;
+}

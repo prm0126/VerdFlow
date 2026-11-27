@@ -80,6 +80,7 @@ function VetRow({ r, onDone }: { r: Row; onDone: (msg: string) => void }) {
 
 export function Vetting() {
   const { data, error, reload } = useResource<Row[]>('/vetting', 15_000);
+  const { data: onDuty } = useResource<{ code: string; fullName: string; absence: string | null }[]>('/vetting/on-duty', 60_000);
   const [notice, setNotice] = useState<string | null>(null);
   return (
     <>
@@ -87,6 +88,12 @@ export function Vetting() {
       <p className="muted small">
         Requests for services that need vetting wait here before routing. Approve with a protocol to send the study for reporting, or record why
         it should not go ahead. STAT requests are listed first.
+      </p>
+      <p className="small">
+        <strong>On vetting duty now:</strong>{' '}
+        {onDuty?.length
+          ? onDuty.map((r) => `${r.fullName}${r.absence ? ` (${r.absence === 'break' ? 'on a break' : 'away'})` : ''}`).join(', ')
+          : 'nobody is rostered for vetting at the moment (set it on the Rota page).'}
       </p>
       <ErrorBox error={error} />
       {notice && <div className="notice">{notice}</div>}

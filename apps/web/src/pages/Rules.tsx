@@ -1,9 +1,13 @@
 import {
+  ALLOCATION_STEPS,
+  ALWAYS_CHECKED,
+  allocationSteps,
   EMPTY_RULE_SET,
   OPERATORS,
   RADIOLOGIST_FACTS,
   STUDY_FACTS,
   TAT_INTERVALS,
+  type AllocationStep,
   type Condition,
   type ExclusionRule,
   type RoutingRule,
@@ -13,6 +17,7 @@ import {
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useCan, useMe } from '../App';
+import { MultiPick, Pick, type OptionSource } from '../components/pickers';
 import { ErrorBox, State, When } from '../components/ui';
 import { useResource } from '../hooks';
 
@@ -40,13 +45,29 @@ const OP_LABEL: Record<string, string> = {
   missing: 'is missing',
 };
 
+/** What each fact is called on screen, and where its choices come from (none: typed in). */
+export const FACTS: Record<string, { label: string; source?: OptionSource }> = {
+  'study.hospitalCode': { label: 'Hospital', source: 'hospitals' },
+  'study.modality': { label: 'Modality', source: 'modalities' },
+  'study.serviceCode': { label: 'Test', source: 'services' },
+  'study.priority': { label: 'Priority', source: 'priorities' },
+  'study.visitType': { label: 'Visit type', source: 'visit-types' },
+  'study.bodyPart': { label: 'Body part', source: 'body-parts' },
+  'study.location': { label: 'Location (ward, PV1-3)' },
+  'study.room': { label: 'Room', source: 'rooms' },
+  'radiologist.code': { label: 'Radiologist', source: 'radiologists' },
+  'radiologist.grade': { label: 'Radiologist grade', source: 'grades' },
+  'radiologist.specialties': { label: 'Radiologist specialty', source: 'specialties' },
+  'radiologist.bodyParts': { label: 'Body parts the radiologist reports', source: 'body-parts' },
+};
+
 /** Plain-English rendering of a condition tree. */
 export function describe(c: Condition): string {
   if ('all' in c) return c.all.map(describe).join(' and ');
   if ('any' in c) return `(${c.any.map(describe).join(' or ')})`;
   if ('not' in c) return `not (${describe(c.not)})`;
   const v = Array.isArray(c.value) ? c.value.join(', ') : (c.value ?? '');
-  return `${c.fact.replace(/^(study|radiologist)\./, '$1 ')} ${OP_LABEL[c.op]}${v ? ` ${v}` : ''}`;
+  return `${(FACTS[c.fact]?.label ?? c.fact).toLowerCase()} ${OP_LABEL[c.op]}${v ? ` ${v}` : ''}`;
 }
 
 /** Rule sets saved before turnaround and peer review existed get the defaults. */
@@ -57,6 +78,98 @@ const withDefaults = (d: Partial<RuleSetDefinition> | undefined): RuleSetDefinit
   ranking: { ...EMPTY_RULE_SET.ranking, ...(d?.ranking ?? {}) },
 });
 const PRIORITIES = ['STAT', 'URGENT', 'ROUTINE'] as const;
+
+/** Where the study goes, in words. */
+export function targets(r: RoutingRule): string {
+  const teams = [r.teamCode, ...(r.extraTeamCodes ?? [])];
+  const people = r.radiologistCodes ?? [];
+  return `team${teams.length > 1 ? 's' : ''} ${teams.join(', ')}${people.length ? ` and radiologist${people.length > 1 ? 's' : ''} ${people.join(', ')}` : ''}`;
+}
+
+/** Smart allocation for one routing rule: the order used to choose between radiologists who passed every check. */
+function SmartAllocation({ def, rule, onChange }: { def: RuleSetDefinition; rule: RoutingRule; onChange: (r: RoutingRule) => void }) {
+  const own = !!rule.allocation;
+  const steps = allocationSteps(def, rule);
+  const setSteps = (s: AllocationStep[]) => onChange({ ...rule, allocation: { steps: s } });
+  const move = (i: number, by: number) => {
+    const s = [...steps];
+    const [x] = s.splice(i, 1);
+    s.splice(i + by, 0, x);
+    setSteps(s);
+  };
+  const unused = (Object.keys(ALLOCATION_STEPS) as AllocationStep[]).filter((s) => !steps.includes(s));
+  return (
+    <div className="notice" style={{ marginTop: '0.6rem' }}>
+      <strong>Smart allocation</strong>
+      <div className="small" style={{ margin: '0.3rem 0' }}>
+        Always checked first, for every radiologist: {ALWAYS_CHECKED.join(' · ')}.
+      </div>
+      <label style={{ flexDirection: 'row', alignItems: 'center', gap: '0.4rem' }}>
+        <input
+          type="checkbox"
+          checked={own}
+          onChange={(e) => {
+            if (e.target.checked) setSteps(allocationSteps(def));
+            else {
+              const { allocation: _drop, ...rest } = rule;
+              onChange(rest as RoutingRule);
+            }
+          }}
+        />
+        This rule sets its own order (otherwise it uses "Choosing the radiologist" above)
+      </label>
+      <ol className="small" style={{ margin: '0.4rem 0' }}>
+        {steps.map((s, i) => (
+          <li key={s} style={{ marginBottom: '0.2rem' }}>
+            {ALLOCATION_STEPS[s]}
+            {own && (
+              <span style={{ marginLeft: '0.5rem' }}>
+                <button className="secondary" type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">
+                  ↑
+                </button>{' '}
+                <button className="secondary" type="button" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label="Move down">
+                  ↓
+                </button>{' '}
+                <button className="secondary" type="button" disabled={steps.length === 1} onClick={() => setSteps(steps.filter((x) => x !== s))}>
+                  Remove
+                </button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {own && unused.length > 0 && (
+        <div className="row">
+          {unused.map((s) => (
+            <button key={s} className="secondary" type="button" onClick={() => setSteps([...steps, s])}>
+              + {ALLOCATION_STEPS[s]}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="small muted">Ties after the last step go to the radiologist code in order, so the choice is always repeatable.</div>
+    </div>
+  );
+}
+
+/** Where a routing rule sits among the others: the rules checked before and after it. */
+function RuleOrder({ rules, rule }: { rules: RoutingRule[]; rule: RoutingRule }) {
+  const others = rules.filter((r) => r !== rule);
+  const clash = others.filter((r) => r.priority === rule.priority);
+  const before = others.filter((r) => r.priority < rule.priority).sort((a, b) => a.priority - b.priority);
+  const after = others.filter((r) => r.priority > rule.priority).sort((a, b) => a.priority - b.priority);
+  const list = (l: RoutingRule[]) => l.map((r) => `${r.priority} ${r.name}`).join(' · ') || 'none';
+  return (
+    <div className="small" style={{ marginTop: '0.4rem' }}>
+      {clash.length > 0 && <div className="error">Priority {rule.priority} is also used by {clash.map((r) => r.name).join(', ')}. Each priority can be used once.</div>}
+      <span className="muted">Checked after: </span>
+      {list(before)}
+      <br />
+      <span className="muted">Checked before: </span>
+      {list(after)}
+    </div>
+  );
+}
 
 function TatEditor({ def, onChange }: { def: RuleSetDefinition; onChange: (d: RuleSetDefinition) => void }) {
   const minutes = (priority: string, code: TatIntervalCode) =>
@@ -143,10 +256,10 @@ function ConditionEditor({ value, facts, onChange }: { value: Condition; facts: 
         return (
           <div className="row" key={i} style={{ marginBottom: '0.3rem' }}>
             <span className="small muted" style={{ width: 28 }}>{i === 0 ? 'If' : 'and'}</span>
-            <select value={l.fact} onChange={(e) => set(i, { fact: e.target.value as Leaf['fact'] })}>
+            <select value={l.fact} onChange={(e) => set(i, { fact: e.target.value as Leaf['fact'], value: list ? [] : none ? undefined : '' })}>
               {facts.map((f) => (
                 <option key={f} value={f}>
-                  {f}
+                  {FACTS[f]?.label ?? f}
                 </option>
               ))}
             </select>
@@ -158,16 +271,22 @@ function ConditionEditor({ value, facts, onChange }: { value: Condition; facts: 
                 set(i, { op, value });
               }}
             >
-              {OPERATORS.map((o) => (
+              {OPERATORS.filter((o) => o !== 'contains' || l.fact.startsWith('radiologist.')).map((o) => (
                 <option key={o} value={o}>
                   {OP_LABEL[o]}
                 </option>
               ))}
             </select>
-            {!none && (
+            {!none && FACTS[l.fact]?.source && list && (
+              <MultiPick source={FACTS[l.fact].source!} value={Array.isArray(l.value) ? l.value : l.value ? [l.value] : []} onChange={(v) => set(i, { value: v })} />
+            )}
+            {!none && FACTS[l.fact]?.source && !list && (
+              <Pick source={FACTS[l.fact].source!} value={Array.isArray(l.value) ? (l.value[0] ?? null) : (l.value ?? null)} onChange={(v) => set(i, { value: v ?? '' })} empty={null} />
+            )}
+            {!none && !FACTS[l.fact]?.source && (
               <input
                 value={Array.isArray(l.value) ? l.value.join(', ') : (l.value ?? '')}
-                placeholder={list ? 'CT, MR' : 'value'}
+                placeholder={list ? 'WARD1, WARD2' : 'value'}
                 onChange={(e) => set(i, { value: list ? e.target.value.split(',').map((s) => s.trim()).filter(Boolean) : e.target.value })}
               />
             )}
@@ -317,10 +436,6 @@ function Editor({ draft, onSaved }: { draft: RuleSetRow | null; onSaved: (r: Rul
                   <input type="number" value={r.priority} onChange={(e) => setRouting(i, { ...r, priority: Number(e.target.value) })} style={{ width: 90 }} />
                 </label>
                 <label>
-                  Team code
-                  <input value={r.teamCode} onChange={(e) => setRouting(i, { ...r, teamCode: e.target.value.toUpperCase() })} style={{ width: 110 }} />
-                </label>
-                <label>
                   Reason code
                   <input value={r.reasonCode} onChange={(e) => setRouting(i, { ...r, reasonCode: e.target.value.toUpperCase() })} style={{ width: 160 }} />
                 </label>
@@ -328,7 +443,21 @@ function Editor({ draft, onSaved }: { draft: RuleSetRow | null; onSaved: (r: Rul
                   Delete
                 </button>
               </div>
+              <RuleOrder rules={def.routing} rule={r} />
+              <h4 style={{ margin: '0.6rem 0 0.3rem' }}>When</h4>
               <ConditionEditor value={r.when} facts={STUDY_FACTS} onChange={(when) => setRouting(i, { ...r, when })} />
+              <h4 style={{ margin: '0.6rem 0 0.3rem' }}>Send to teams</h4>
+              <div className="small muted" style={{ marginBottom: '0.25rem' }}>
+                The first team ticked is the main team ({r.teamCode}): it is used for "same patient and specialty".
+              </div>
+              <MultiPick
+                source="teams"
+                value={[r.teamCode, ...(r.extraTeamCodes ?? [])].filter(Boolean)}
+                onChange={(v) => setRouting(i, { ...r, teamCode: v[0] ?? '', extraTeamCodes: v.slice(1) })}
+              />
+              <h4 style={{ margin: '0.6rem 0 0.3rem' }}>And these radiologists, whatever their team</h4>
+              <MultiPick source="radiologists" value={r.radiologistCodes ?? []} onChange={(v) => setRouting(i, { ...r, radiologistCodes: v })} />
+              <SmartAllocation def={def} rule={r} onChange={(x) => setRouting(i, x)} />
             </div>
           ))}
           <button
@@ -533,7 +662,11 @@ export function Rules() {
                         <td>
                           <strong>{r.name}</strong>
                           <div className="small condition">
-                            If {describe(r.when)} → team {r.teamCode}
+                            If {describe(r.when)} → {targets(r)}
+                          </div>
+                          <div className="small muted">
+                            Then: {allocationSteps(withDefaults(selected.definition), r).map((s) => ALLOCATION_STEPS[s]).join(' → ')}
+                            {r.allocation ? '' : ' (general setting)'}
                           </div>
                         </td>
                         <td>

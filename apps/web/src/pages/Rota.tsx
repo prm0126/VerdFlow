@@ -6,7 +6,7 @@ import { useResource } from '../hooks';
 
 interface RotaData {
   radiologists: { id: string; code: string; full_name: string; on_shift_now: boolean; absent_now: string | null }[];
-  shifts: { id: string; radiologist_id: string; starts_at: string; ends_at: string; kind: string; note: string | null }[];
+  shifts: { id: string; radiologist_id: string; starts_at: string; ends_at: string; kind: string; duties?: string[]; note: string | null }[];
   absences: { id: string; radiologist_id: string; kind: string; starts_at: string; ends_at: string | null }[];
 }
 
@@ -21,6 +21,8 @@ function startOfWeek(d: Date) {
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+const DUTY_LABEL: Record<string, string> = { reporting: 'Reporting', vetting: 'Vetting', peer_review: 'Peer review' };
+
 export function Rota() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const weekEnd = new Date(weekStart.getTime() + 7 * DAY);
@@ -30,7 +32,7 @@ export function Rota() {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(weekStart.getTime() + i * DAY)), [weekStart]);
 
   const firstId = data?.radiologists[0]?.id ?? '';
-  const [shift, setShift] = useState({ radiologistId: '', start: localInput(new Date(new Date().setHours(8, 0, 0, 0))), end: localInput(new Date(new Date().setHours(20, 0, 0, 0))), kind: 'reporting' });
+  const [shift, setShift] = useState({ radiologistId: '', start: localInput(new Date(new Date().setHours(8, 0, 0, 0))), end: localInput(new Date(new Date().setHours(20, 0, 0, 0))), kind: 'reporting', duties: ['reporting'] as string[] });
   const [absence, setAbsence] = useState({ radiologistId: '', kind: 'leave', start: localInput(new Date(new Date().setHours(0, 0, 0, 0))), end: localInput(new Date(new Date().setHours(23, 59, 0, 0))) });
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -117,6 +119,9 @@ export function Rota() {
                           <span>
                             {span(s.starts_at, s.ends_at, d)}
                             {s.kind === 'on_call' ? ' on call' : ''}
+                            <span className="small" style={{ display: 'block', fontWeight: 400 }}>
+                              {(s.duties ?? ['reporting']).map((d) => DUTY_LABEL[d] ?? d).join(', ')}
+                            </span>
                           </span>
                           {can('availability.manage') && (
                             <button
@@ -189,12 +194,29 @@ export function Rota() {
                   <option value="on_call">On call</option>
                 </select>
               </label>
+              <div>
+                <div className="small muted" style={{ marginBottom: '0.25rem' }}>
+                  Duties (only reporting shifts receive new studies)
+                </div>
+                <div className="chips">
+                  {Object.entries(DUTY_LABEL).map(([d, label]) => (
+                    <label key={d} className={`chip ${shift.duties.includes(d) ? 'on' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={shift.duties.includes(d)}
+                        onChange={() => setShift({ ...shift, duties: shift.duties.includes(d) ? shift.duties.filter((x) => x !== d) : [...shift.duties, d] })}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
               <button
                 onClick={() =>
                   act(() =>
                     api('/rota/shifts', {
                       method: 'POST',
-                      body: { radiologistId: shift.radiologistId || firstId, startsAt: new Date(shift.start).toISOString(), endsAt: new Date(shift.end).toISOString(), kind: shift.kind },
+                      body: { radiologistId: shift.radiologistId || firstId, startsAt: new Date(shift.start).toISOString(), endsAt: new Date(shift.end).toISOString(), kind: shift.kind, duties: shift.duties },
                     }),
                   )
                 }
