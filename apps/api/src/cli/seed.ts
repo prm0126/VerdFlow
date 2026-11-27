@@ -88,30 +88,47 @@ async function main() {
     ]) {
       await save('modalities', m);
     }
+    for (const b of [
+      { code: 'HEAD', name: 'Head and brain' },
+      { code: 'SPINE', name: 'Spine' },
+      { code: 'CHEST', name: 'Chest' },
+      { code: 'ABDOMEN', name: 'Abdomen' },
+      { code: 'CAP', name: 'Chest, abdomen and pelvis' },
+      { code: 'LIMBS', name: 'Limbs and joints' },
+    ]) {
+      await save('body-parts', b);
+    }
     for (const s of [
-      { code: 'CTHEAD', name: 'CT head', modalityCode: 'CT' },
-      { code: 'CTCAP', name: 'CT chest, abdomen and pelvis', modalityCode: 'CT', workUnits: 3 },
-      { code: 'MRBRAIN', name: 'MR brain', modalityCode: 'MR', requiresVetting: true, vettingProtocols: ['Standard brain', 'Brain with contrast'] },
-      { code: 'XRCHEST', name: 'X-ray chest', modalityCode: 'XR' },
-      { code: 'USABDO', name: 'Ultrasound abdomen', modalityCode: 'US' },
+      { code: 'CTHEAD', name: 'CT head', modalityCode: 'CT', bodyPartCode: 'HEAD' },
+      { code: 'CTCAP', name: 'CT chest, abdomen and pelvis', modalityCode: 'CT', workUnits: 3, bodyPartCode: 'CAP' },
+      { code: 'MRBRAIN', name: 'MR brain', modalityCode: 'MR', requiresVetting: true, vettingProtocols: ['Standard brain', 'Brain with contrast'], bodyPartCode: 'HEAD' },
+      { code: 'XRCHEST', name: 'X-ray chest', modalityCode: 'XR', bodyPartCode: 'CHEST' },
+      { code: 'USABDO', name: 'Ultrasound abdomen', modalityCode: 'US', bodyPartCode: 'ABDOMEN' },
     ]) {
       await save('services', s);
     }
-    for (const t of [
+    for (const sp of [
       { code: 'NEURO', name: 'Neuroradiology' },
       { code: 'BODY', name: 'Body imaging' },
-      { code: 'GENERAL', name: 'General reporting' },
       { code: 'MSK', name: 'Musculoskeletal' },
+    ]) {
+      await save('specialties', sp);
+    }
+    for (const t of [
+      { code: 'NEURO', name: 'Neuroradiology', specialty: 'NEURO' },
+      { code: 'BODY', name: 'Body imaging', specialty: 'BODY' },
+      { code: 'GENERAL', name: 'General reporting' },
+      { code: 'MSK', name: 'Musculoskeletal', specialty: 'MSK' },
     ]) {
       await save('teams', t);
     }
     const rads = [
-      { code: 'R001', fullName: 'Dr Asha Patel', grade: 'CONSULTANT', specialties: ['NEURO', 'MSK'], modalities: ['CT', 'MR'], teams: ['NEURO', 'GENERAL', 'MSK'] },
-      { code: 'R002', fullName: 'Dr Ben Okafor', grade: 'CONSULTANT', specialties: ['NEURO'], modalities: ['CT', 'MR'], teams: ['NEURO'] },
-      { code: 'R003', fullName: 'Dr Chloe Martin', grade: 'CONSULTANT', specialties: ['BODY', 'MSK'], modalities: ['CT', 'US', 'XR'], teams: ['BODY', 'GENERAL', 'MSK'] },
-      { code: 'R004', fullName: 'Dr Daniel Reyes', grade: 'REGISTRAR', specialties: ['BODY', 'MSK'], modalities: ['CT', 'US', 'XR'], teams: ['BODY', 'MSK'] },
-      { code: 'R005', fullName: 'Dr Emma Walsh', grade: 'CONSULTANT', specialties: [], modalities: ['XR', 'US'], teams: ['GENERAL'] },
-      { code: 'R006', fullName: 'Dr Farid Khan', grade: 'REGISTRAR', specialties: [], modalities: ['XR'], teams: ['GENERAL'] },
+      { code: 'R001', fullName: 'Dr Asha Patel', grade: 'CONSULTANT', specialties: ['NEURO', 'MSK'], bodyParts: ['HEAD', 'SPINE', 'LIMBS'], modalities: ['CT', 'MR'], teams: ['NEURO', 'GENERAL', 'MSK'] },
+      { code: 'R002', fullName: 'Dr Ben Okafor', grade: 'CONSULTANT', specialties: ['NEURO'], bodyParts: ['HEAD', 'SPINE'], modalities: ['CT', 'MR'], teams: ['NEURO'] },
+      { code: 'R003', fullName: 'Dr Chloe Martin', grade: 'CONSULTANT', specialties: ['BODY', 'MSK'], bodyParts: ['CHEST', 'ABDOMEN', 'CAP', 'LIMBS'], modalities: ['CT', 'US', 'XR'], teams: ['BODY', 'GENERAL', 'MSK'] },
+      { code: 'R004', fullName: 'Dr Daniel Reyes', grade: 'REGISTRAR', specialties: ['BODY', 'MSK'], bodyParts: ['CHEST', 'ABDOMEN', 'CAP', 'LIMBS'], modalities: ['CT', 'US', 'XR'], teams: ['BODY', 'MSK'] },
+      { code: 'R005', fullName: 'Dr Emma Walsh', grade: 'CONSULTANT', specialties: [], bodyParts: ['CHEST', 'ABDOMEN'], modalities: ['XR', 'US'], teams: ['GENERAL'] },
+      { code: 'R006', fullName: 'Dr Farid Khan', grade: 'REGISTRAR', specialties: [], bodyParts: ['CHEST', 'LIMBS'], modalities: ['XR'], teams: ['GENERAL'] },
     ];
     for (const r of rads) {
       await save('employees', { code: `E${r.code}`, fullName: r.fullName, jobTitle: r.grade === 'CONSULTANT' ? 'Consultant radiologist' : 'Specialty registrar' });
@@ -128,8 +145,9 @@ async function main() {
     await pool.query(`UPDATE radiologist_state SET status = 'ready' WHERE status = 'offline'`);
     // Demo only: a 24-hour shift from an hour ago for anyone not on shift now. Run the seed again tomorrow.
     const added = await pool.query(
-      `INSERT INTO shifts (radiologist_id, starts_at, ends_at, note, created_by)
-       SELECT r.id, now() - interval '1 hour', now() + interval '23 hours', 'Demo shift', $1
+      `INSERT INTO shifts (radiologist_id, starts_at, ends_at, duties, note, created_by)
+       SELECT r.id, now() - interval '1 hour', now() + interval '23 hours',
+              CASE WHEN r.code = 'R001' THEN '{reporting,vetting,peer_review}'::text[] ELSE '{reporting}'::text[] END, 'Demo shift', $1
          FROM radiologists r
         WHERE r.active AND NOT EXISTS (SELECT 1 FROM shifts s WHERE s.radiologist_id = r.id AND s.ends_at > now() - interval '1 hour')`,
       [adminId],

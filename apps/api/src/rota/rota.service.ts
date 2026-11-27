@@ -6,12 +6,22 @@ import { Conflict, NotFound } from '../studies/studies.service';
 
 export class RotaError extends Error {}
 
+export const SHIFT_DUTIES = ['reporting', 'vetting', 'peer_review'] as const;
+export type ShiftDuty = (typeof SHIFT_DUTIES)[number];
+
 const shiftSchema = z
   .object({
     radiologistId: z.string().uuid(),
     startsAt: z.string().datetime({ offset: true }),
     endsAt: z.string().datetime({ offset: true }),
     kind: z.enum(['reporting', 'on_call']).default('reporting'),
+    /** What they do on this shift. Only shifts with reporting receive new studies. */
+    duties: z
+      .array(z.enum(SHIFT_DUTIES))
+      .min(1, 'Choose at least one duty: reporting, vetting or peer review')
+      .max(3)
+      .default(['reporting'])
+      .transform((d) => [...new Set(d)]),
     note: z.string().max(200).optional(),
   })
   .refine((s) => new Date(s.endsAt) > new Date(s.startsAt), 'The shift must end after it starts')
@@ -37,8 +47,9 @@ function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): 
  * SQL fragments for "on shift now" and "absent now", for a radiologist id expression. Shared by the
  * allocation gate, the pre-send re-check and the availability view so they never disagree.
  */
-export const onShiftNow = (rid: string) =>
-  `EXISTS (SELECT 1 FROM shifts sh WHERE sh.radiologist_id = ${rid} AND sh.starts_at <= now() AND sh.ends_at > now())`;
+export const onShiftNow = (rid: string, duty: ShiftDuty = 'reporting') =>
+  `EXISTS (SELECT 1 FROM shifts sh WHERE sh.radiologist_id = ${rid} AND sh.starts_at <= now() AND sh.ends_at > now()
+             AND '${duty}' = ANY(sh.duties))`;
 export const absenceNow = (rid: string) =>
   `(SELECT ab.kind FROM absences ab WHERE ab.radiologist_id = ${rid} AND ab.starts_at <= now()
       AND (ab.ends_at IS NULL OR ab.ends_at > now()) ORDER BY ab.starts_at DESC LIMIT 1)`;
@@ -65,12 +76,13 @@ export class RotaService {
       many(
         this.pool,
         `SELECT r.id, r.code, r.full_name,
-                ${onShiftNow('r.id')} AS on_shift_now, ${absenceNow('r.id')} AS absent_now
+                ${onShiftNow('r.id')} AS on_shift_now, ${onShiftNow('r.id', 'vetting')} AS vetting_now,
+                ${onShiftNow('r.id', 'peer_review')} AS peer_review_now, ${absenceNow('r.id')} AS absent_now
            FROM radiologists r WHERE r.active ORDER BY r.full_name`,
       ),
       many(
         this.pool,
-        `SELECT id, radiologist_id, starts_at, ends_at, kind, note FROM shifts
+        `SELECT id, radiologist_id, starts_at, ends_at, kind, duties, note FROM shifts
           WHERE starts_at < $2 AND ends_at > $1 ORDER BY starts_at`,
         [f, t],
       ),
@@ -96,8 +108,8 @@ export class RotaService {
       if (clash) throw new Conflict('This shift overlaps another shift for the same radiologist');
       const row = await one<{ id: string }>(
         client,
-        `INSERT INTO shifts (radiologist_id, starts_at, ends_at, kind, note, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [s.radiologistId, s.startsAt, s.endsAt, s.kind, s.note ?? null, userId],
+        `INSERT INTO shifts (radiologist_id, starts_at, ends_at, kind, duties, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [s.radiologistId, s.startsAt, s.endsAt, s.kind, s.duties, s.note ?? null, userId],
       );
       await audit(client, { actorType: 'user', actorId: userId, action: 'rota.shift_added', entityType: 'radiologist', entityId: s.radiologistId, detail: { shiftId: row!.id, ...s }, ip });
       return { id: row!.id };

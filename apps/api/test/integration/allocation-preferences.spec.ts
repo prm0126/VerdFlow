@@ -143,6 +143,7 @@ describe('same patient, same specialty', () => {
 
 describe('CT to MSK radiologists', () => {
   it('routes CT to the MSK team and excludes radiologists without the MSK specialty', async () => {
+    await fx.masters.save('specialties', { code: 'MSK', name: 'Musculoskeletal' }, fx.adminId);
     await fx.masters.save('teams', { code: 'MSK', name: 'Musculoskeletal' }, fx.adminId);
     const base = { externalId: 'X', grade: 'CONSULTANT', modalities: ['CT', 'XR'], hospitals: ['CITYH'] };
     await fx.masters.save('radiologists', { ...base, code: 'R1', fullName: 'Dr One', externalId: 'EXT-R1', specialties: [], teams: ['NEURO', 'GENERAL', 'MSK'] }, fx.adminId);

@@ -22,15 +22,27 @@ export const serviceSchema = z.object({
   workUnits: z.number().positive().max(100).nullable().optional(),
   requiresVetting: z.boolean().default(false),
   vettingProtocols: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+  bodyPartCode: code.nullable().optional(),
   active: z.boolean().default(true),
 });
-export const teamSchema = z.object({ code, name, active: z.boolean().default(true) });
+export const specialtySchema = z.object({ code, name, active: z.boolean().default(true) });
+export const bodyPartSchema = z.object({ code, name, active: z.boolean().default(true) });
+export const teamSchema = z.object({
+  code,
+  name,
+  /** The specialty the team covers. Members must have it. */
+  specialty: code.nullable().optional(),
+  /** Radiologist codes. Leave out to keep the current members. */
+  members: z.array(code).max(500).optional(),
+  active: z.boolean().default(true),
+});
 export const radiologistSchema = z.object({
   code,
   fullName: name,
   externalId: z.string().trim().min(1).max(60),
   grade: z.string().trim().max(40).nullable().optional(),
   specialties: z.array(code).max(30).default([]),
+  bodyParts: z.array(code).max(100).default([]),
   active: z.boolean().default(true),
   capacityUnits: z.number().min(0).max(1000).default(10),
   modalities: z.array(code).max(50).default([]),
@@ -67,7 +79,7 @@ export const partnerSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export type MasterKind = 'hospitals' | 'rooms' | 'modalities' | 'services' | 'teams' | 'employees' | 'radiologists' | 'partners';
+export type MasterKind = 'hospitals' | 'rooms' | 'modalities' | 'services' | 'specialties' | 'body-parts' | 'teams' | 'employees' | 'radiologists' | 'partners';
 
 export class MasterError extends Error {
   constructor(
@@ -84,12 +96,12 @@ function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): 
   return r.data;
 }
 
-async function idsFor(client: PoolClient, table: 'hospitals' | 'teams' | 'modalities', codes: string[]): Promise<string[]> {
+async function idsFor(client: PoolClient, table: 'hospitals' | 'teams' | 'modalities' | 'specialties' | 'body_parts', codes: string[]): Promise<string[]> {
   if (!codes.length) return [];
-  const col = table === 'modalities' ? 'code' : 'id';
+  const col = table === 'modalities' || table === 'specialties' || table === 'body_parts' ? 'code' : 'id';
   const rows = await many<{ code: string; id: string }>(client, `SELECT code, ${col} AS id FROM ${table} WHERE code = ANY($1)`, [codes]);
   const missing = codes.filter((c) => !rows.some((r) => r.code === c));
-  if (missing.length) throw new MasterError(`Unknown ${table}: ${missing.join(', ')}`);
+  if (missing.length) throw new MasterError(`Unknown ${table.replace('_', ' ')}: ${missing.join(', ')}`);
   return rows.map((r) => r.id);
 }
 
@@ -119,19 +131,37 @@ export class MastersService {
         return many(
           this.pool,
           `SELECT code, name, modality_code AS "modalityCode", work_units AS "workUnits", requires_vetting AS "requiresVetting",
-                  vetting_protocols AS "vettingProtocols", active FROM services ORDER BY code`,
+                  vetting_protocols AS "vettingProtocols", body_part AS "bodyPartCode", active FROM services ORDER BY code`,
+        );
+      case 'specialties':
+        return many(
+          this.pool,
+          `SELECT s.code, s.name, s.active,
+                  (SELECT count(*)::int FROM radiologists r WHERE s.code = ANY(r.specialties) AND r.active) AS radiologists
+             FROM specialties s ORDER BY s.code`,
+        );
+      case 'body-parts':
+        return many(
+          this.pool,
+          `SELECT b.code, b.name, b.active,
+                  (SELECT count(*)::int FROM services s WHERE s.body_part = b.code) AS tests,
+                  (SELECT count(*)::int FROM radiologists r WHERE b.code = ANY(r.body_parts) AND r.active) AS radiologists
+             FROM body_parts b ORDER BY b.code`,
         );
       case 'teams':
         return many(
           this.pool,
-          `SELECT t.code, t.name, t.active,
-                  (SELECT count(*)::int FROM team_members tm WHERE tm.team_id = t.id AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)) AS members
+          `SELECT t.code, t.name, t.specialty, t.active,
+                  coalesce((SELECT array_agg(r.code ORDER BY r.code) FROM team_members tm JOIN radiologists r ON r.id = tm.radiologist_id
+                             WHERE tm.team_id = t.id AND tm.valid_from <= CURRENT_DATE
+                               AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)), '{}') AS members
              FROM teams t ORDER BY t.code`,
         );
       case 'radiologists':
         return many(
           this.pool,
-          `SELECT r.code, r.full_name AS "fullName", r.external_id AS "externalId", r.grade, r.specialties, r.active,
+          `SELECT r.code, r.full_name AS "fullName", r.external_id AS "externalId", r.grade, r.specialties,
+                  r.body_parts AS "bodyParts", r.active,
                   st.capacity_units AS "capacityUnits",
                   (SELECT e.code FROM employees e WHERE e.id = r.employee_id) AS "employeeCode",
                   coalesce((SELECT array_agg(modality_code ORDER BY modality_code) FROM radiologist_privileges WHERE radiologist_id = r.id
@@ -187,12 +217,14 @@ export class MastersService {
         case 'services': {
           const s = parse(serviceSchema, input);
           if (s.modalityCode) await idsFor(client, 'modalities', [s.modalityCode]);
+          if (s.bodyPartCode) await idsFor(client, 'body_parts', [s.bodyPartCode]);
           await client.query(
-            `INSERT INTO services (code, name, modality_code, work_units, requires_vetting, vetting_protocols, active) VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `INSERT INTO services (code, name, modality_code, work_units, requires_vetting, vetting_protocols, body_part, active)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
              ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, modality_code = EXCLUDED.modality_code,
                work_units = EXCLUDED.work_units, requires_vetting = EXCLUDED.requires_vetting,
-               vetting_protocols = EXCLUDED.vetting_protocols, active = EXCLUDED.active`,
-            [s.code, s.name, s.modalityCode ?? null, s.workUnits ?? null, s.requiresVetting, s.vettingProtocols, s.active],
+               vetting_protocols = EXCLUDED.vetting_protocols, body_part = EXCLUDED.body_part, active = EXCLUDED.active`,
+            [s.code, s.name, s.modalityCode ?? null, s.workUnits ?? null, s.requiresVetting, s.vettingProtocols, s.bodyPartCode ?? null, s.active],
           );
           result = { code: s.code };
           break;
@@ -221,13 +253,39 @@ export class MastersService {
           result = { code: e.code };
           break;
         }
+        case 'specialties': {
+          const sp = parse(specialtySchema, input);
+          await client.query(
+            `INSERT INTO specialties (code, name, active) VALUES ($1, $2, $3)
+             ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = EXCLUDED.active`,
+            [sp.code, sp.name, sp.active],
+          );
+          result = { code: sp.code };
+          break;
+        }
+        case 'body-parts': {
+          const b = parse(bodyPartSchema, input);
+          await client.query(
+            `INSERT INTO body_parts (code, name, active) VALUES ($1, $2, $3)
+             ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = EXCLUDED.active`,
+            [b.code, b.name, b.active],
+          );
+          result = { code: b.code };
+          break;
+        }
         case 'teams': {
           const t = parse(teamSchema, input);
-          await client.query(
-            `INSERT INTO teams (code, name, active) VALUES ($1, $2, $3)
-             ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = EXCLUDED.active`,
-            [t.code, t.name, t.active],
+          if (t.specialty) await idsFor(client, 'specialties', [t.specialty]);
+          // Leaving the specialty out keeps the current one; null clears it.
+          const team = await one<{ id: string; specialty: string | null }>(
+            client,
+            `INSERT INTO teams (code, name, active, specialty) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = EXCLUDED.active,
+               specialty = CASE WHEN $5 THEN EXCLUDED.specialty ELSE teams.specialty END
+             RETURNING id, specialty`,
+            [t.code, t.name, t.active, t.specialty ?? null, t.specialty !== undefined],
           );
+          if (t.members !== undefined) await this.setTeamMembers(client, team!.id, team!.specialty, t.members);
           result = { code: t.code };
           break;
         }
@@ -244,17 +302,72 @@ export class MastersService {
   }
 
   /**
+   * Replaces a team's current members. Leaving keeps the history (the membership is ended, not deleted),
+   * and each radiologist's state row is locked as in saveRadiologist.
+   */
+  private async setTeamMembers(client: PoolClient, teamId: string, specialty: string | null, codes: string[]) {
+    const wanted = [...new Set(codes)];
+    const rows = await many<{ id: string; code: string; specialties: string[] }>(
+      client,
+      'SELECT id, code, specialties FROM radiologists WHERE code = ANY($1)',
+      [wanted],
+    );
+    const missing = wanted.filter((c) => !rows.some((r) => r.code === c));
+    if (missing.length) throw new MasterError(`Unknown radiologists: ${missing.join(', ')}`);
+    const without = specialty ? rows.filter((r) => !r.specialties.includes(specialty)) : [];
+    if (without.length) {
+      throw new MasterError(`Only radiologists with the ${specialty} specialty can join this team`, without.map((r) => `${r.code} does not have ${specialty}`));
+    }
+    const ids = rows.map((r) => r.id);
+    const current = await many<{ radiologist_id: string }>(
+      client,
+      `SELECT radiologist_id FROM team_members WHERE team_id = $1 AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR valid_to >= CURRENT_DATE)`,
+      [teamId],
+    );
+    const affected = [...new Set([...ids, ...current.map((c) => c.radiologist_id)])].sort();
+    if (affected.length) {
+      await client.query('SELECT 1 FROM radiologist_state WHERE radiologist_id = ANY($1) ORDER BY radiologist_id FOR UPDATE', [affected]);
+    }
+    await client.query(`DELETE FROM team_members WHERE team_id = $1 AND NOT (radiologist_id = ANY($2)) AND valid_from >= CURRENT_DATE`, [teamId, ids]);
+    await client.query(
+      `UPDATE team_members SET valid_to = CURRENT_DATE - 1
+        WHERE team_id = $1 AND NOT (radiologist_id = ANY($2)) AND (valid_to IS NULL OR valid_to >= CURRENT_DATE)`,
+      [teamId, ids],
+    );
+    for (const id of ids) {
+      if (current.some((c) => c.radiologist_id === id)) continue;
+      await client.query(
+        `INSERT INTO team_members (team_id, radiologist_id, valid_from) VALUES ($1, $2, CURRENT_DATE)
+         ON CONFLICT (team_id, radiologist_id, valid_from) DO UPDATE SET valid_to = NULL`,
+        [teamId, id],
+      );
+    }
+  }
+
+  /**
    * Credential, team and activity changes lock the radiologist's state row, the same lock the
    * allocation gate takes, so a reservation never uses a privilege that is being withdrawn.
    */
   private async saveRadiologist(client: PoolClient, r: z.infer<typeof radiologistSchema>) {
+    await idsFor(client, 'specialties', r.specialties);
+    await idsFor(client, 'body_parts', r.bodyParts);
+    if (r.teams.length) {
+      const needing = await many<{ code: string; specialty: string }>(
+        client,
+        'SELECT code, specialty FROM teams WHERE code = ANY($1) AND specialty IS NOT NULL AND NOT (specialty = ANY($2))',
+        [r.teams, r.specialties],
+      );
+      if (needing.length) {
+        throw new MasterError('Some teams need a specialty this radiologist does not have', needing.map((t) => `Team ${t.code} needs ${t.specialty}`));
+      }
+    }
     const row = await one<{ id: string }>(
       client,
-      `INSERT INTO radiologists (code, full_name, external_id, grade, specialties, active) VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO radiologists (code, full_name, external_id, grade, specialties, body_parts, active) VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (code) DO UPDATE SET full_name = EXCLUDED.full_name, external_id = EXCLUDED.external_id,
-         grade = EXCLUDED.grade, specialties = EXCLUDED.specialties, active = EXCLUDED.active
+         grade = EXCLUDED.grade, specialties = EXCLUDED.specialties, body_parts = EXCLUDED.body_parts, active = EXCLUDED.active
        RETURNING id`,
-      [r.code, r.fullName, r.externalId, r.grade ?? null, r.specialties, r.active],
+      [r.code, r.fullName, r.externalId, r.grade ?? null, r.specialties, r.bodyParts, r.active],
     );
     const id = row!.id;
     if (r.employeeCode !== undefined) {

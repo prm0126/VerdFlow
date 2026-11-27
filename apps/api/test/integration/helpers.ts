@@ -103,6 +103,8 @@ export interface OrderOpts {
   priority?: 'S' | 'R';
   facility?: string;
   messageType?: string;
+  /** PV1-2 patient class: I, O or E. */
+  visitClass?: string;
 }
 
 export function order(o: OrderOpts = {}): string {
@@ -111,7 +113,7 @@ export function order(o: OrderOpts = {}): string {
   return [
     `MSH|^~\\&|RIS|${o.facility ?? 'CITYH'}|VERDFLOW|VERDFLOW|20261020101500||${o.messageType ?? 'ORM^O01'}|${o.control ?? `M${seq}`}|P|2.5.1|||AL|NE`,
     `PID|1||${o.patient ?? `P${seq}`}^^^CITYH^MR||Test^Patient`,
-    `PV1|1|O|RAD^ROOM1||||||||||||||||${o.encounter ?? ''}`,
+    `PV1|1|${o.visitClass ?? 'O'}|RAD^ROOM1||||||||||||||||${o.encounter ?? ''}`,
     `ORC|${o.orderControl ?? 'NW'}|PL${acc}|${acc}`,
     `OBR|1|PL${acc}|${acc}|${o.service ?? 'CTCAP'}^Service|${o.priority ?? 'R'}|||||||||||||${acc}||||||${o.modality ?? 'CT'}`,
   ].join('\r');

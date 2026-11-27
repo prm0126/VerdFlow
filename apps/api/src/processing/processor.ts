@@ -146,8 +146,8 @@ export class Processor {
       const study = await one<{ id: string }>(
         client,
         `INSERT INTO studies (hospital_id, issuer, accession, placer_order, patient_id, encounter_number, modality_code,
-                              service_code, service_text, priority, location, room, state)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'ready') RETURNING id`,
+                              service_code, service_text, priority, location, room, visit_type, state)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'ready') RETURNING id`,
         [
           hospital.id,
           issuer,
@@ -161,6 +161,7 @@ export class Processor {
           order.priority,
           order.location ?? null,
           order.room ?? null,
+          order.visitType ?? null,
         ],
       );
       await event(client, study!.id, m.id, 'order_received', { priority: order.priority });
@@ -185,9 +186,9 @@ export class Processor {
 
     if (order.orderControl === 'XO') {
       await client.query(
-        `UPDATE studies SET priority = $2, location = $3, room = $4, service_code = $5, service_text = $6,
+        `UPDATE studies SET priority = $2, location = $3, room = $4, service_code = $5, service_text = $6, visit_type = $7,
                             version = version + 1, updated_at = now() WHERE id = $1`,
-        [existing.id, order.priority, order.location ?? null, order.room ?? null, order.serviceCode, order.serviceText ?? null],
+        [existing.id, order.priority, order.location ?? null, order.room ?? null, order.serviceCode, order.serviceText ?? null, order.visitType ?? null],
       );
       await event(client, existing.id, m.id, 'order_updated', { priority: order.priority });
       return { status: 'processed', reasonCode: 'ORDER_UPDATED', studyId: existing.id };

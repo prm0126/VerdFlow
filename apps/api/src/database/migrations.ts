@@ -606,4 +606,40 @@ DROP INDEX intake_messages_ordering_idx;
 ALTER TABLE radiologist_state ADD COLUMN clocked_in_at timestamptz;
 `,
   },
+  {
+    version: 7,
+    name: 'specialties',
+    sql: /* sql */ `
+-- Specialties master (for example MSK, NEURO). Radiologist specialties are chosen from it; it starts
+-- with every specialty radiologists already have.
+CREATE TABLE specialties (
+  code text PRIMARY KEY,
+  name text NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);
+INSERT INTO specialties (code, name)
+SELECT DISTINCT s, s FROM radiologists, unnest(specialties) AS s ON CONFLICT DO NOTHING;
+
+-- The specialty a team covers. Members are chosen from radiologists with it.
+ALTER TABLE teams ADD COLUMN specialty text REFERENCES specialties(code);
+
+-- Body parts master (for example HEAD, CHEST, KNEE). Each test (service) has one; radiologists list
+-- the body parts they report. Both can be used in rules.
+CREATE TABLE body_parts (
+  code text PRIMARY KEY,
+  name text NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);
+ALTER TABLE services ADD COLUMN body_part text REFERENCES body_parts(code);
+ALTER TABLE radiologists ADD COLUMN body_parts text[] NOT NULL DEFAULT '{}';
+
+-- Visit type from PV1-2 (INPATIENT, OUTPATIENT, EMERGENCY), for rules.
+ALTER TABLE studies ADD COLUMN visit_type text;
+
+-- What a radiologist is rostered to do on a shift. Only reporting shifts receive new studies; existing
+-- shifts stay reporting shifts.
+ALTER TABLE shifts ADD COLUMN duties text[] NOT NULL DEFAULT '{reporting}'
+  CHECK (cardinality(duties) >= 1 AND duties <@ ARRAY['reporting', 'vetting', 'peer_review']::text[]);
+`,
+  },
 ];

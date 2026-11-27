@@ -411,6 +411,19 @@ export class RulesController {
     return run(() => this.rules.submit(id, user.id));
   }
 
+  @RequirePermission('studies.view')
+  @Get('teams/:code')
+  forTeam(@Param('code') code: string) {
+    return run(() => this.rules.forTeam(code));
+  }
+
+  @RequirePermission('rules.author')
+  @Post('teams/:code/link')
+  @HttpCode(200)
+  link(@Param('code') code: string, @Body() body: { links?: { ruleId: string; priority: number }[]; submit?: boolean }, @CurrentUser() user: SessionUser) {
+    return run(() => this.rules.linkToTeam(code, body?.links ?? [], body?.submit === true, user.id));
+  }
+
   @RequirePermission('rules.approve')
   @Post(':id/decision')
   @HttpCode(200)
@@ -419,7 +432,7 @@ export class RulesController {
   }
 }
 
-const MASTER_KINDS: MasterKind[] = ['hospitals', 'rooms', 'modalities', 'services', 'teams', 'employees', 'radiologists', 'partners'];
+const MASTER_KINDS: MasterKind[] = ['hospitals', 'rooms', 'modalities', 'services', 'specialties', 'body-parts', 'teams', 'employees', 'radiologists', 'partners'];
 
 function masterKind(kind: string): MasterKind {
   if (!(MASTER_KINDS as string[]).includes(kind)) throw new NotFoundException('Not found');
@@ -476,6 +489,12 @@ export class VettingController {
   @Get()
   list() {
     return this.vetting.list();
+  }
+
+  @RequirePermission('vetting.perform')
+  @Get('on-duty')
+  onDuty() {
+    return this.vetting.onDuty();
   }
 
   @RequirePermission('vetting.perform')

@@ -243,7 +243,7 @@ export class AssistantService {
       'RoutingRule: {id (lowercase, digits, hyphens), name, priority (unique whole number; lowest wins), when: Condition, teamCode, reasonCode (CAPITALS_AND_UNDERSCORES)}.',
       'ExclusionRule: {id, name, when: Condition, reasonCode}. A radiologist is excluded when it matches.',
       'Condition: {fact, op, value?} | {all: Condition[]} | {any: Condition[]} | {not: Condition}. Ops: eq, neq, in, not_in (value is a list), contains, exists, missing (no value).',
-      'Study facts: study.hospitalCode, study.modality, study.serviceCode, study.priority (STAT|URGENT|ROUTINE), study.location, study.room. Radiologist facts (exclusions only): radiologist.code, radiologist.grade, radiologist.specialties.',
+      'Study facts: study.hospitalCode, study.modality, study.serviceCode, study.priority (STAT|URGENT|ROUTINE), study.location, study.room, study.visitType (INPATIENT|OUTPATIENT|EMERGENCY), study.bodyPart. Radiologist facts (exclusions only): radiologist.code, radiologist.grade, radiologist.specialties, radiologist.bodyParts. A routing rule sends work to teamCode, and optionally also to extraTeamCodes and to named radiologistCodes.',
       'Turnaround interval codes: received_to_ready, ready_to_delivered, ready_to_accepted, accepted_to_preliminary, accepted_to_final, preliminary_to_final, ready_to_final.',
       `Teams: ${teams.map((t) => `${t.code} (${t.name})`).join(', ')}. Modalities: ${modalities.map((m) => m.code).join(', ')}. Services: ${services.map((s) => `${s.code} (${s.name})`).join(', ')}.`,
       'Keep every rule the request does not mention exactly as it is.',

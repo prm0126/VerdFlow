@@ -4,6 +4,7 @@ import { audit } from '../audit/audit';
 import type { AppConfig } from '../config';
 import { many, one, withTransaction } from '../database/db';
 import { allocate, lockStudy } from '../processing/allocator';
+import { absenceNow, onShiftNow } from '../rota/rota.service';
 import { Conflict, NotFound } from '../studies/studies.service';
 import { cancelClocks, recordMilestone } from '../workflow/milestones';
 
@@ -29,6 +30,15 @@ export class VettingService {
          FROM studies s JOIN hospitals h ON h.id = s.hospital_id LEFT JOIN services sv ON sv.code = s.service_code
         WHERE s.state = 'awaiting_vetting'
         ORDER BY CASE s.priority WHEN 'STAT' THEN 0 WHEN 'URGENT' THEN 1 ELSE 2 END, s.created_at`,
+    );
+  }
+
+  /** Radiologists rostered for vetting right now, and whether they are on a break. */
+  onDuty() {
+    return many(
+      this.pool,
+      `SELECT r.code, r.full_name AS "fullName", ${absenceNow('r.id')} AS absence
+         FROM radiologists r WHERE r.active AND ${onShiftNow('r.id', 'vetting')} ORDER BY r.full_name`,
     );
   }
 

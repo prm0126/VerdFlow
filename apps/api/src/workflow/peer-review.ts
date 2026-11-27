@@ -13,7 +13,8 @@ export function sampleBucket(studyId: string): number {
 
 /**
  * Called when a report is final, in the same transaction. Samples the study, then picks an independent
- * reviewer (never the reporter) who may report this modality for this hospital and is under today's cap.
+ * reviewer (never the reporter) who may report this modality for this hospital and is under today's cap,
+ * choosing first from those rostered for peer review today.
  * The cap row is locked, so concurrent finals cannot overrun it. Records a skipped task, with the reason,
  * when a sampled study cannot be reviewed.
  */
@@ -37,7 +38,10 @@ export async function maybeCreateReview(client: PoolClient, studyId: string, rep
         AND EXISTS (SELECT 1 FROM radiologist_privileges rp WHERE rp.radiologist_id = r.id AND rp.modality_code = s.modality_code
                       AND (rp.valid_to IS NULL OR rp.valid_to >= CURRENT_DATE))
         AND EXISTS (SELECT 1 FROM radiologist_hospitals rh WHERE rh.radiologist_id = r.id AND rh.hospital_id = s.hospital_id)
-      ORDER BY coalesce(d.assigned, 0), r.code`,
+      -- radiologists rostered for peer review today come first
+      ORDER BY NOT EXISTS (SELECT 1 FROM shifts sh WHERE sh.radiologist_id = r.id AND 'peer_review' = ANY(sh.duties)
+                             AND sh.starts_at < CURRENT_DATE + 1 AND sh.ends_at > CURRENT_DATE::timestamptz),
+               coalesce(d.assigned, 0), r.code`,
     [studyId, reporterId],
   );
 

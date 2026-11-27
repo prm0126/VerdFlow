@@ -147,6 +147,7 @@ export interface CanonicalOrder {
   priority: 'STAT' | 'URGENT' | 'ROUTINE';
   location?: string;
   room?: string;
+  visitType?: string;
 }
 
 const ORDER_CONTROLS = new Set(['NW', 'XO', 'CA']);
@@ -185,7 +186,15 @@ export function toCanonicalOrder(msg: Hl7Message): CanonicalOrder {
     priority,
     location: get(msg, 'PV1', 3, 1),
     room: get(msg, 'PV1', 3, 2),
+    visitType: visitType(get(msg, 'PV1', 2)),
   };
+}
+
+/** PV1-2 patient class: I, O and E become INPATIENT, OUTPATIENT and EMERGENCY; other codes are kept. */
+function visitType(patientClass: string | undefined): string | undefined {
+  const c = patientClass?.trim().toUpperCase();
+  if (!c) return undefined;
+  return ({ I: 'INPATIENT', O: 'OUTPATIENT', E: 'EMERGENCY' } as Record<string, string>)[c] ?? c;
 }
 
 export function hl7Timestamp(d: Date): string {

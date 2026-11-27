@@ -13,9 +13,17 @@ export const STUDY_FACTS = [
   'study.priority',
   'study.location',
   'study.room',
+  /** INPATIENT, OUTPATIENT or EMERGENCY, from PV1-2 (patient class). */
+  'study.visitType',
+  /** The body part of the test, from the services master. */
+  'study.bodyPart',
 ] as const;
 
-export const RADIOLOGIST_FACTS = ['radiologist.code', 'radiologist.grade', 'radiologist.specialties'] as const;
+export const RADIOLOGIST_FACTS = ['radiologist.code', 'radiologist.grade', 'radiologist.specialties', 'radiologist.bodyParts'] as const;
+
+export const PRIORITIES = ['STAT', 'URGENT', 'ROUTINE'] as const;
+export const VISIT_TYPES = ['INPATIENT', 'OUTPATIENT', 'EMERGENCY'] as const;
+export const GRADES = ['CONSULTANT', 'REGISTRAR'] as const;
 
 export type StudyFact = (typeof STUDY_FACTS)[number];
 export type RadiologistFact = (typeof RADIOLOGIST_FACTS)[number];
@@ -83,14 +91,58 @@ function measure(c: Condition): { depth: number; nodes: number } {
 
 const code = z.string().regex(/^[A-Z0-9_]{2,40}$/, 'Use capitals, digits and underscores');
 
+/**
+ * Smart allocation: how one routing rule chooses between radiologists who passed every check, in
+ * order. The checks themselves (shift, break, presence, capacity, privileges, exclusions) always apply.
+ */
+export const ALLOCATION_STEPS = {
+  same_patient: 'Same patient goes to the same radiologist',
+  named_first: 'Radiologists named in this rule first',
+  main_team_first: 'Main team before the other teams',
+  earliest_clock_in: 'Whoever clocked in first this shift',
+  least_loaded: 'Least loaded (lowest share of capacity in use)',
+} as const;
+export type AllocationStep = keyof typeof ALLOCATION_STEPS;
+export const ALWAYS_CHECKED = [
+  'On a reporting shift now',
+  'Not on a break, leave or training',
+  'Signed in and active at the workstation (recent heartbeat), status Ready',
+  'Has capacity for the study',
+  'May report this modality and this hospital',
+  'Not excluded by an exclusion rule',
+] as const;
+
+const allocationSchema = z
+  .object({
+    steps: z
+      .array(z.enum(Object.keys(ALLOCATION_STEPS) as [AllocationStep, ...AllocationStep[]]))
+      .min(1)
+      .max(5)
+      .refine((s) => new Set(s).size === s.length, 'Each step can be used once'),
+  })
+  .strict();
+
+/** The order used when a rule has no smart allocation of its own: the rule set's general settings. */
+export function allocationSteps(def: Pick<RuleSetDefinition, 'continuity' | 'ranking'>, rule?: { allocation?: { steps: AllocationStep[] } }): AllocationStep[] {
+  if (rule?.allocation) return rule.allocation.steps;
+  return [...(def.continuity.enabled ? (['same_patient'] as const) : []), ...(def.ranking.prefer === 'earliest_clock_in' ? (['earliest_clock_in'] as const) : []), 'least_loaded'];
+}
+
 export const routingRuleSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]{2,40}$/),
     name: z.string().min(1).max(120),
     priority: z.number().int().min(1).max(10_000),
     when: conditionSchema(STUDY_FACTS),
+    /** The main team: used for same-patient-and-specialty continuity and shown on the study. */
     teamCode: code,
+    /** More teams whose members may also take the work. */
+    extraTeamCodes: z.array(code).max(20).optional(),
+    /** Individual radiologists who may also take the work, whatever their team. */
+    radiologistCodes: z.array(z.string().regex(/^[A-Z0-9_-]{1,30}$/)).max(200).optional(),
     reasonCode: code,
+    /** Leave out to use the rule set's general same-patient and ranking settings. */
+    allocation: allocationSchema.optional(),
   })
   .strict();
 
@@ -261,6 +313,9 @@ export function evaluateCondition(c: Condition, facts: Facts): Tri {
 
 export interface RoutingResult {
   teamCode: string | null;
+  extraTeamCodes: string[];
+  radiologistCodes: string[];
+  allocation?: { steps: AllocationStep[] };
   ruleId: string | null;
   reasonCode: string;
   /** Rules that could not be decided because a fact was missing. */
@@ -272,10 +327,20 @@ export function evaluateRouting(def: RuleSetDefinition, facts: Facts): RoutingRe
   const unknownRuleIds: string[] = [];
   for (const r of [...def.routing].sort((a, b) => a.priority - b.priority)) {
     const m = evaluateCondition(r.when, facts);
-    if (m === true) return { teamCode: r.teamCode, ruleId: r.id, reasonCode: r.reasonCode, unknownRuleIds };
+    if (m === true) {
+      return {
+        teamCode: r.teamCode,
+        extraTeamCodes: r.extraTeamCodes ?? [],
+        radiologistCodes: r.radiologistCodes ?? [],
+        allocation: r.allocation,
+        ruleId: r.id,
+        reasonCode: r.reasonCode,
+        unknownRuleIds,
+      };
+    }
     if (m === null) unknownRuleIds.push(r.id);
   }
-  return { teamCode: null, ruleId: null, reasonCode: 'NO_ROUTE', unknownRuleIds };
+  return { teamCode: null, extraTeamCodes: [], radiologistCodes: [], ruleId: null, reasonCode: 'NO_ROUTE', unknownRuleIds };
 }
 
 export interface Exclusion {

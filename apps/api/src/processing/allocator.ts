@@ -1,8 +1,10 @@
 import {
   buildAssignmentMessage,
   evaluateExclusions,
+  allocationSteps,
   evaluateRouting,
   ruleSetDefinitionSchema,
+  type AllocationStep,
   type Facts,
   type RuleSetDefinition,
 } from '@vf/shared';
@@ -27,6 +29,8 @@ export interface StudyRow {
   priority: string;
   location: string | null;
   room: string | null;
+  visit_type: string | null;
+  body_part: string | null;
   state: string;
 }
 
@@ -37,6 +41,7 @@ interface CandidateRow {
   external_id: string;
   grade: string | null;
   specialties: string[];
+  body_parts: string[];
   active: boolean;
   has_privilege: boolean;
   has_hospital: boolean;
@@ -47,6 +52,7 @@ interface CandidateRow {
   on_shift: boolean;
   absence: string | null;
   clocked_in_at: string | null;
+  in_main_team: boolean;
 }
 
 export interface CandidateTrace {
@@ -77,8 +83,9 @@ export async function lockStudy(client: PoolClient, studyId: string): Promise<St
     client,
     `SELECT s.id, s.hospital_id, h.code AS hospital_code, s.issuer, s.accession, s.placer_order, s.patient_id,
             p.identifier AS patient_identifier, p.authority AS patient_authority, s.encounter_number, s.modality_code,
-            s.service_code, s.priority, s.location, s.room, s.state
+            s.service_code, s.priority, s.location, s.room, s.visit_type, sv.body_part, s.state
        FROM studies s JOIN hospitals h ON h.id = s.hospital_id JOIN patients p ON p.id = s.patient_id
+       LEFT JOIN services sv ON sv.code = s.service_code
       WHERE s.id = $1
       FOR UPDATE OF s`,
     [studyId],
@@ -95,6 +102,8 @@ export function studyFacts(s: StudyRow): Facts {
     'study.priority': s.priority,
     'study.location': s.location,
     'study.room': s.room,
+    'study.visitType': s.visit_type,
+    'study.bodyPart': s.body_part,
   };
 }
 
@@ -152,27 +161,35 @@ export async function allocate(client: PoolClient, study: StudyRow, config: AppC
        FROM patient_affinity WHERE patient_id = $1 AND scope_key = $2 FOR UPDATE`,
     [study.patient_id, scopeKey, config.continuityWindowHours],
   );
+  const steps = allocationSteps(def, routing);
   const priorRadiologistId =
-    def.continuity.enabled && affinity?.radiologist_id && (scopeKey.startsWith('enc:') || affinity.recent) ? affinity.radiologist_id : null;
+    steps.includes('same_patient') && affinity?.radiologist_id && (scopeKey.startsWith('enc:') || affinity.recent) ? affinity.radiologist_id : null;
 
   const units = await workUnits(client, study);
   const rejected = await destinationRejections(client, study.id);
-  const rows = await candidateRows(client, routing.teamCode, study, null);
+  const target = { mainTeam: routing.teamCode, teamCodes: [routing.teamCode, ...routing.extraTeamCodes], radiologistCodes: routing.radiologistCodes };
+  const rows = await candidateRows(client, target, study, null);
   const traces = rows.map((r) => assess(r, def, facts, units, config, rejected));
   const eligible = traces.filter((t) => t.eligible);
-  // Order: the same patient's radiologist first; then, if the rule set prefers it, whoever clocked in
-  // first this shift (no clock-in counts as last); then the least loaded; then by code, so ties are stable.
-  const byClockIn = def.ranking.prefer === 'earliest_clock_in';
+  // Order: the rule's smart allocation steps in turn (by default the same patient's radiologist, then
+  // whoever clocked in first if the rule set prefers it, then the least loaded); then by code, so ties
+  // are stable. A missing clock-in counts as last.
   const clockIn = (t: CandidateTrace) => (t.clockedInAt ? new Date(t.clockedInAt).getTime() : Number.MAX_SAFE_INTEGER);
+  const named = new Set(routing.radiologistCodes);
+  const mainTeam = new Set(rows.filter((r) => r.in_main_team).map((r) => r.radiologist_id));
+  const compare: Record<AllocationStep, (a: CandidateTrace, b: CandidateTrace) => number> = {
+    same_patient: (a, b) => (a.radiologistId === priorRadiologistId ? 0 : 1) - (b.radiologistId === priorRadiologistId ? 0 : 1),
+    named_first: (a, b) => (named.has(a.code) ? 0 : 1) - (named.has(b.code) ? 0 : 1),
+    main_team_first: (a, b) => (mainTeam.has(a.radiologistId) ? 0 : 1) - (mainTeam.has(b.radiologistId) ? 0 : 1),
+    earliest_clock_in: (a, b) => clockIn(a) - clockIn(b),
+    least_loaded: (a, b) => (a.loadRatio ?? 0) - (b.loadRatio ?? 0),
+  };
   eligible.sort((a, b) => {
-    const pa = a.radiologistId === priorRadiologistId ? 0 : 1;
-    const pb = b.radiologistId === priorRadiologistId ? 0 : 1;
-    return (
-      pa - pb ||
-      (byClockIn ? clockIn(a) - clockIn(b) : 0) ||
-      (a.loadRatio ?? 0) - (b.loadRatio ?? 0) ||
-      a.code.localeCompare(b.code)
-    );
+    for (const s of steps) {
+      const d = compare[s](a, b);
+      if (d) return d;
+    }
+    return a.code.localeCompare(b.code);
   });
   eligible.forEach((t, i) => (t.rank = i + 1));
 
@@ -180,6 +197,7 @@ export async function allocate(client: PoolClient, study: StudyRow, config: AppC
     enabled: def.continuity.enabled,
     matchOn: def.continuity.matchOn,
     ranking: def.ranking.prefer,
+    steps,
     scopeKey,
     priorRadiologistId,
   };
@@ -193,7 +211,7 @@ export async function allocate(client: PoolClient, study: StudyRow, config: AppC
   // facts changed since ranking (break, capacity, revoked privilege), move to the next candidate.
   for (const candidate of eligible.slice(0, MAX_GATE_ATTEMPTS)) {
     await client.query('SELECT 1 FROM radiologist_state WHERE radiologist_id = $1 FOR UPDATE', [candidate.radiologistId]);
-    const [fresh] = await candidateRows(client, routing.teamCode, study, candidate.radiologistId);
+    const [fresh] = await candidateRows(client, target, study, candidate.radiologistId);
     const recheck = fresh ? assess(fresh, def, facts, units, config, rejected) : null;
     if (!fresh || !recheck?.eligible) {
       candidate.eligible = false;
@@ -258,11 +276,19 @@ async function workUnits(client: PoolClient, study: StudyRow): Promise<number> {
   return r?.units ?? 1;
 }
 
-/** Team members with every fact the eligibility checks need. Optionally for one radiologist only. */
-function candidateRows(client: PoolClient, teamCode: string, study: StudyRow, radiologistId: string | null) {
+/**
+ * The routed teams' current members and any radiologists the rule names, with every fact the
+ * eligibility checks need. Optionally for one radiologist only.
+ */
+function candidateRows(
+  client: PoolClient,
+  target: { mainTeam: string; teamCodes: string[]; radiologistCodes: string[] },
+  study: StudyRow,
+  radiologistId: string | null,
+) {
   return many<CandidateRow>(
     client,
-    `SELECT r.id AS radiologist_id, r.code, r.full_name, r.external_id, r.grade, r.specialties, r.active,
+    `SELECT r.id AS radiologist_id, r.code, r.full_name, r.external_id, r.grade, r.specialties, r.body_parts, r.active,
             EXISTS (SELECT 1 FROM radiologist_privileges rp
                      WHERE rp.radiologist_id = r.id AND rp.modality_code = $2
                        AND (rp.valid_to IS NULL OR rp.valid_to >= CURRENT_DATE)) AS has_privilege,
@@ -274,15 +300,19 @@ function candidateRows(client: PoolClient, teamCode: string, study: StudyRow, ra
             -- a clock-in only counts for the shift it belongs to (from an hour before the shift starts)
             CASE WHEN st.clocked_in_at >= (SELECT min(sh.starts_at) FROM shifts sh WHERE sh.radiologist_id = r.id
                                              AND sh.starts_at <= now() AND sh.ends_at > now()) - interval '1 hour'
-                 THEN st.clocked_in_at END AS clocked_in_at
-       FROM teams t
-       JOIN team_members tm ON tm.team_id = t.id
-                           AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)
-       JOIN radiologists r ON r.id = tm.radiologist_id
+                 THEN st.clocked_in_at END AS clocked_in_at,
+            EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id
+                     WHERE tm.radiologist_id = r.id AND t.code = $6
+                       AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)) AS in_main_team
+       FROM radiologists r
        LEFT JOIN radiologist_state st ON st.radiologist_id = r.id
-      WHERE t.code = $1 AND t.active AND ($4::uuid IS NULL OR r.id = $4)
+      WHERE (r.code = ANY($5)
+             OR EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id
+                         WHERE tm.radiologist_id = r.id AND t.code = ANY($1) AND t.active
+                           AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)))
+        AND ($4::uuid IS NULL OR r.id = $4)
       ORDER BY r.code`,
-    [teamCode, study.modality_code, study.hospital_id, radiologistId],
+    [target.teamCodes, study.modality_code, study.hospital_id, radiologistId, target.radiologistCodes, target.mainTeam],
   );
 }
 
@@ -343,6 +373,7 @@ function assess(r: CandidateRow, def: RuleSetDefinition, facts: Facts, units: nu
     'radiologist.code': r.code,
     'radiologist.grade': r.grade,
     'radiologist.specialties': r.specialties,
+    'radiologist.bodyParts': r.body_parts,
   })) {
     reasons.push(`RULE_${ex.reasonCode}`);
   }
