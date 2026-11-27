@@ -649,6 +649,7 @@ ALTER TABLE shifts ADD COLUMN duties text[] NOT NULL DEFAULT '{reporting}'
 -- Smart allocation looks up each radiologist's recent reporting times and today's work.
 CREATE INDEX studies_reported_by_idx ON studies (reported_by, finalized_at) WHERE finalized_at IS NOT NULL;
 CREATE INDEX assignments_radiologist_created_idx ON assignments (radiologist_id, created_at);
+CREATE INDEX studies_service_finalized_idx ON studies (service_code, finalized_at) WHERE finalized_at IS NOT NULL;
 `,
   },
 ];

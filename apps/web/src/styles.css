@@ -301,6 +301,8 @@ pre.hl7 {
 .condition {
   font-family: ui-monospace, Menlo, monospace;
   font-size: 0.82rem;
+  /* long technical details wrap instead of widening the page */
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 800px) {

@@ -75,7 +75,10 @@ export function Assistant() {
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages, busy]);
+  // Braces matter: newer browsers return a promise from scrollIntoView, and an effect must not return one.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, busy]);
 
   const open = async (id: string) => {
     setError(null);

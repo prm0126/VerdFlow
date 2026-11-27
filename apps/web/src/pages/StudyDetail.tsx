@@ -15,8 +15,11 @@ interface Candidate {
   loadRatio?: number;
   clockedInAt?: string | null;
   rank?: number;
-  smart?: { estimateMinutes: number; estimateBasis: string; unitsToday: number; specialtyMatch: boolean; bodyPartMatch: boolean; inMainTeam: boolean; named: boolean };
+  smart?: { estimateMinutes?: number; estimateBasis?: string; unitsToday?: number; specialtyMatch: boolean; bodyPartMatch: boolean; inMainTeam: boolean; named: boolean };
 }
+
+/** "about 25 min", "about 3 h 10 min". */
+const duration = (min: number) => (min < 90 ? `about ${min} min` : `about ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`);
 
 const BASIS: Record<string, string> = {
   own_test: 'their usual time for this test',
@@ -354,17 +357,17 @@ export function StudyDetail() {
                   <td>{c.eligible ? <span className="badge good">Yes</span> : <span className="badge bad">No</span>}</td>
                   <td>{c.loadRatio !== undefined ? `${Math.round(c.loadRatio * 100)}%` : '—'}</td>
                   <td>{c.clockedInAt ? new Date(c.clockedInAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
-                  <td title={c.smart ? `Queue plus ${BASIS[c.smart.estimateBasis] ?? ''}` : undefined}>
-                    {c.smart ? (
+                  <td>
+                    {c.smart?.estimateMinutes !== undefined ? (
                       <>
-                        about {c.smart.estimateMinutes} min
-                        <div className="small muted">{BASIS[c.smart.estimateBasis]}</div>
+                        {duration(c.smart.estimateMinutes)}
+                        <div className="small muted">{BASIS[c.smart.estimateBasis ?? 'default']}</div>
                       </>
                     ) : (
                       '—'
                     )}
                   </td>
-                  <td>{c.smart ? `${c.smart.unitsToday} units` : '—'}</td>
+                  <td>{c.smart?.unitsToday !== undefined ? `${c.smart.unitsToday} units` : '—'}</td>
                   <td className="small">
                     {c.smart
                       ? [c.smart.named && 'named in rule', c.smart.inMainTeam && 'main team', c.smart.specialtyMatch && 'specialty', c.smart.bodyPartMatch && 'body part'].filter(Boolean).join(', ') || '—'
