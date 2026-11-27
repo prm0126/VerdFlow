@@ -101,6 +101,10 @@ export const ALLOCATION_STEPS = {
   main_team_first: 'Main team before the other teams',
   earliest_clock_in: 'Whoever clocked in first this shift',
   least_loaded: 'Least loaded (lowest share of capacity in use)',
+  quickest_turnaround: 'Quickest expected report (their queue and their usual time for this test)',
+  fair_share_today: 'Fair share: fewest work units given to them today',
+  specialty_match: "Has the main team's specialty",
+  body_part_match: 'Reports this body part',
 } as const;
 export type AllocationStep = keyof typeof ALLOCATION_STEPS;
 export const ALWAYS_CHECKED = [
@@ -117,7 +121,7 @@ const allocationSchema = z
     steps: z
       .array(z.enum(Object.keys(ALLOCATION_STEPS) as [AllocationStep, ...AllocationStep[]]))
       .min(1)
-      .max(5)
+      .max(Object.keys(ALLOCATION_STEPS).length)
       .refine((s) => new Set(s).size === s.length, 'Each step can be used once'),
   })
   .strict();

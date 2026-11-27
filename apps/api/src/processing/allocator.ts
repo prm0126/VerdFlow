@@ -53,6 +53,9 @@ interface CandidateRow {
   absence: string | null;
   clocked_in_at: string | null;
   in_main_team: boolean;
+  units_today: string | number;
+  own_test_minutes: number | null;
+  own_minutes_per_unit: number | null;
 }
 
 export interface CandidateTrace {
@@ -65,7 +68,77 @@ export interface CandidateTrace {
   /** Clock-in time within the current shift, if any. */
   clockedInAt?: string | null;
   rank?: number;
+  /** The figures smart allocation used for this radiologist. */
+  smart?: SmartFigures;
 }
+
+export interface SmartFigures {
+  /** Expected minutes until the final report: current queue plus their usual time for this test. */
+  estimateMinutes: number;
+  /** Where the usual time came from: their own history for this test, their own pace, or team averages. */
+  estimateBasis: 'own_test' | 'own_pace' | 'team_test' | 'team_pace' | 'default';
+  unitsToday: number;
+  specialtyMatch: boolean;
+  bodyPartMatch: boolean;
+  inMainTeam: boolean;
+  named: boolean;
+}
+
+/**
+ * Works out the smart allocation figures for every candidate. Expected minutes to the final report are
+ * the radiologist's current queue at their own pace, plus their usual time for this test; where they
+ * have too little history, the team's figures for the last 30 days are used, then a fixed default.
+ */
+async function addSmartFigures(
+  client: PoolClient,
+  traces: CandidateTrace[],
+  rows: CandidateRow[],
+  o: { study: StudyRow; units: number; mainTeam: string; named: string[]; quickest: boolean },
+) {
+  const specialty = (await one<{ specialty: string | null }>(client, 'SELECT specialty FROM teams WHERE code = $1', [o.mainTeam]))?.specialty ?? null;
+  const team = o.quickest
+    ? await one<{ test_minutes: number | null; minutes_per_unit: number | null }>(
+        client,
+        `SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM finalized_at - accepted_at) / 60)
+                   FROM studies WHERE service_code = $1 AND accepted_at IS NOT NULL AND finalized_at > now() - interval '30 days'
+                 HAVING count(*) >= ${MIN_SAMPLES})::float AS test_minutes,
+                (SELECT sum(extract(epoch FROM s.finalized_at - s.accepted_at) / 60) / nullif(sum(a.work_units), 0)
+                   FROM studies s JOIN assignments a ON a.study_id = s.id AND a.radiologist_id = s.reported_by AND a.status = 'completed'
+                  WHERE s.accepted_at IS NOT NULL AND s.finalized_at > now() - interval '30 days'
+                 HAVING count(*) >= ${MIN_SAMPLES})::float AS minutes_per_unit`,
+        [o.study.service_code],
+      )
+    : null;
+  const named = new Set(o.named);
+  for (const t of traces) {
+    const r = rows.find((x) => x.radiologist_id === t.radiologistId)!;
+    const pace = r.own_minutes_per_unit ?? team?.minutes_per_unit ?? DEFAULT_MINUTES_PER_UNIT;
+    const [usual, basis]: [number, SmartFigures['estimateBasis']] =
+      r.own_test_minutes !== null
+        ? [r.own_test_minutes, 'own_test']
+        : r.own_minutes_per_unit !== null
+          ? [r.own_minutes_per_unit * o.units, 'own_pace']
+          : team?.test_minutes != null
+            ? [team.test_minutes, 'team_test']
+            : team?.minutes_per_unit != null
+              ? [team.minutes_per_unit * o.units, 'team_pace']
+              : [DEFAULT_MINUTES_PER_UNIT * o.units, 'default'];
+    t.smart = {
+      estimateMinutes: Math.round(Number(r.active_units ?? 0) * pace + usual),
+      estimateBasis: basis,
+      unitsToday: Number(r.units_today),
+      specialtyMatch: !!specialty && r.specialties.includes(specialty),
+      bodyPartMatch: !!o.study.body_part && r.body_parts.includes(o.study.body_part),
+      inMainTeam: r.in_main_team,
+      named: named.has(r.code),
+    };
+  }
+}
+
+/** Minutes per work unit when there is no history at all. */
+const DEFAULT_MINUTES_PER_UNIT = 20;
+/** Fewer finished reports than this is not enough history to go on. */
+const MIN_SAMPLES = 3;
 
 export interface AllocationOutcome {
   outcome: 'assigned' | 'no_eligible' | 'no_route' | 'no_rules' | 'no_destination' | 'room_hold';
@@ -171,13 +244,19 @@ export async function allocate(client: PoolClient, study: StudyRow, config: AppC
   const rows = await candidateRows(client, target, study, null);
   const traces = rows.map((r) => assess(r, def, facts, units, config, rejected));
   const eligible = traces.filter((t) => t.eligible);
+  await addSmartFigures(client, traces, rows, { study, units, mainTeam: routing.teamCode, named: routing.radiologistCodes, quickest: steps.includes('quickest_turnaround') });
   // Order: the rule's smart allocation steps in turn (by default the same patient's radiologist, then
   // whoever clocked in first if the rule set prefers it, then the least loaded); then by code, so ties
   // are stable. A missing clock-in counts as last.
   const clockIn = (t: CandidateTrace) => (t.clockedInAt ? new Date(t.clockedInAt).getTime() : Number.MAX_SAFE_INTEGER);
   const named = new Set(routing.radiologistCodes);
   const mainTeam = new Set(rows.filter((r) => r.in_main_team).map((r) => r.radiologist_id));
+  const smart = (t: CandidateTrace) => t.smart!;
   const compare: Record<AllocationStep, (a: CandidateTrace, b: CandidateTrace) => number> = {
+    quickest_turnaround: (a, b) => smart(a).estimateMinutes - smart(b).estimateMinutes,
+    fair_share_today: (a, b) => smart(a).unitsToday - smart(b).unitsToday,
+    specialty_match: (a, b) => Number(smart(b).specialtyMatch) - Number(smart(a).specialtyMatch),
+    body_part_match: (a, b) => Number(smart(b).bodyPartMatch) - Number(smart(a).bodyPartMatch),
     same_patient: (a, b) => (a.radiologistId === priorRadiologistId ? 0 : 1) - (b.radiologistId === priorRadiologistId ? 0 : 1),
     named_first: (a, b) => (named.has(a.code) ? 0 : 1) - (named.has(b.code) ? 0 : 1),
     main_team_first: (a, b) => (mainTeam.has(a.radiologistId) ? 0 : 1) - (mainTeam.has(b.radiologistId) ? 0 : 1),
@@ -303,7 +382,18 @@ function candidateRows(
                  THEN st.clocked_in_at END AS clocked_in_at,
             EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id
                      WHERE tm.radiologist_id = r.id AND t.code = $6
-                       AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)) AS in_main_team
+                       AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)) AS in_main_team,
+            -- smart allocation: work given today (declined work does not count) and recent reporting times
+            coalesce((SELECT sum(a.work_units) FROM assignments a
+                       WHERE a.radiologist_id = r.id AND a.created_at >= date_trunc('day', now()) AND a.status NOT IN ('released', 'declined')), 0) AS units_today,
+            (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s2.finalized_at - s2.accepted_at) / 60)
+               FROM studies s2 WHERE s2.reported_by = r.id AND s2.service_code = $7 AND s2.accepted_at IS NOT NULL
+                AND s2.finalized_at > now() - interval '30 days'
+             HAVING count(*) >= ${MIN_SAMPLES})::float AS own_test_minutes,
+            (SELECT sum(extract(epoch FROM s2.finalized_at - s2.accepted_at) / 60) / nullif(sum(a2.work_units), 0)
+               FROM studies s2 JOIN assignments a2 ON a2.study_id = s2.id AND a2.radiologist_id = s2.reported_by AND a2.status = 'completed'
+              WHERE s2.reported_by = r.id AND s2.accepted_at IS NOT NULL AND s2.finalized_at > now() - interval '30 days'
+             HAVING count(*) >= ${MIN_SAMPLES})::float AS own_minutes_per_unit
        FROM radiologists r
        LEFT JOIN radiologist_state st ON st.radiologist_id = r.id
       WHERE (r.code = ANY($5)
@@ -312,7 +402,7 @@ function candidateRows(
                            AND tm.valid_from <= CURRENT_DATE AND (tm.valid_to IS NULL OR tm.valid_to >= CURRENT_DATE)))
         AND ($4::uuid IS NULL OR r.id = $4)
       ORDER BY r.code`,
-    [target.teamCodes, study.modality_code, study.hospital_id, radiologistId, target.radiologistCodes, target.mainTeam],
+    [target.teamCodes, study.modality_code, study.hospital_id, radiologistId, target.radiologistCodes, target.mainTeam, study.service_code],
   );
 }
 

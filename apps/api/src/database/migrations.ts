@@ -642,4 +642,13 @@ ALTER TABLE shifts ADD COLUMN duties text[] NOT NULL DEFAULT '{reporting}'
   CHECK (cardinality(duties) >= 1 AND duties <@ ARRAY['reporting', 'vetting', 'peer_review']::text[]);
 `,
   },
+  {
+    version: 8,
+    name: 'smart_allocation_history',
+    sql: /* sql */ `
+-- Smart allocation looks up each radiologist's recent reporting times and today's work.
+CREATE INDEX studies_reported_by_idx ON studies (reported_by, finalized_at) WHERE finalized_at IS NOT NULL;
+CREATE INDEX assignments_radiologist_created_idx ON assignments (radiologist_id, created_at);
+`,
+  },
 ];

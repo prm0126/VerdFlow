@@ -1,4 +1,4 @@
-import { ASSIGNMENT_LABELS, TAT_INTERVALS } from '@vf/shared';
+import { ALLOCATION_STEPS, ASSIGNMENT_LABELS, TAT_INTERVALS, type AllocationStep } from '@vf/shared';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
@@ -15,7 +15,16 @@ interface Candidate {
   loadRatio?: number;
   clockedInAt?: string | null;
   rank?: number;
+  smart?: { estimateMinutes: number; estimateBasis: string; unitsToday: number; specialtyMatch: boolean; bodyPartMatch: boolean; inMainTeam: boolean; named: boolean };
 }
+
+const BASIS: Record<string, string> = {
+  own_test: 'their usual time for this test',
+  own_pace: 'their usual pace',
+  team_test: "the team's usual time for this test",
+  team_pace: "the team's usual pace",
+  default: 'standard estimate (no history yet)',
+};
 
 interface Evaluation {
   id: string;
@@ -23,7 +32,7 @@ interface Evaluation {
   facts: Record<string, unknown>;
   routing: { routing: { teamCode: string | null; ruleId: string | null; reasonCode: string; unknownRuleIds: string[] } | null };
   candidates: Candidate[];
-  continuity: { enabled?: boolean; matchOn?: string; ranking?: string; scopeKey?: string; priorRadiologistId?: string | null; priorEligible?: boolean; priorReasons?: string[]; preserved?: boolean | null };
+  continuity: { enabled?: boolean; matchOn?: string; ranking?: string; steps?: AllocationStep[]; scopeKey?: string; priorRadiologistId?: string | null; priorEligible?: boolean; priorReasons?: string[]; preserved?: boolean | null };
   outcome: string;
   reason_code: string;
   created_at: string;
@@ -308,11 +317,18 @@ export function StudyDetail() {
       {latest && latest.candidates.length > 0 && (
         <>
           <h2>Why this radiologist, and why not the others</h2>
-          <p className="small muted">
-            Order: same patient first
-            {latest.continuity.matchOn === 'team' ? ' (same patient and specialty)' : latest.continuity.enabled ? ' (same encounter)' : ' (off)'}, then{' '}
-            {latest.continuity.ranking === 'earliest_clock_in' ? 'whoever clocked in first' : 'least loaded'}.
-          </p>
+          {latest.continuity.steps ? (
+            <p className="small muted">
+              Smart allocation order: {latest.continuity.steps.map((s) => ALLOCATION_STEPS[s] ?? s).join(' → ')}
+              {latest.continuity.steps.includes('same_patient') && (latest.continuity.matchOn === 'team' ? ' (same patient and specialty)' : ' (same encounter)')}.
+            </p>
+          ) : (
+            <p className="small muted">
+              Order: same patient first
+              {latest.continuity.matchOn === 'team' ? ' (same patient and specialty)' : latest.continuity.enabled ? ' (same encounter)' : ' (off)'}, then{' '}
+              {latest.continuity.ranking === 'earliest_clock_in' ? 'whoever clocked in first' : 'least loaded'}.
+            </p>
+          )}
           <table>
             <thead>
               <tr>
@@ -321,6 +337,9 @@ export function StudyDetail() {
                 <th>Eligible</th>
                 <th>Load</th>
                 <th>Clocked in</th>
+                <th>Expected report</th>
+                <th>Work today</th>
+                <th>Match</th>
                 <th>Reasons excluded</th>
               </tr>
             </thead>
@@ -335,6 +354,22 @@ export function StudyDetail() {
                   <td>{c.eligible ? <span className="badge good">Yes</span> : <span className="badge bad">No</span>}</td>
                   <td>{c.loadRatio !== undefined ? `${Math.round(c.loadRatio * 100)}%` : '—'}</td>
                   <td>{c.clockedInAt ? new Date(c.clockedInAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                  <td title={c.smart ? `Queue plus ${BASIS[c.smart.estimateBasis] ?? ''}` : undefined}>
+                    {c.smart ? (
+                      <>
+                        about {c.smart.estimateMinutes} min
+                        <div className="small muted">{BASIS[c.smart.estimateBasis]}</div>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td>{c.smart ? `${c.smart.unitsToday} units` : '—'}</td>
+                  <td className="small">
+                    {c.smart
+                      ? [c.smart.named && 'named in rule', c.smart.inMainTeam && 'main team', c.smart.specialtyMatch && 'specialty', c.smart.bodyPartMatch && 'body part'].filter(Boolean).join(', ') || '—'
+                      : '—'}
+                  </td>
                   <td>
                     {c.reasons.map((r) => (
                       <div key={r}>

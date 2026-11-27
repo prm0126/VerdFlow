@@ -204,6 +204,8 @@ async function main() {
             when: { fact: 'study.modality', op: 'exists' },
             teamCode: 'GENERAL',
             reasonCode: 'DEFAULT_TEAM',
+            // Smart allocation example: same patient first, then the quickest expected report, then fair share.
+            allocation: { steps: ['same_patient', 'quickest_turnaround', 'fair_share_today', 'least_loaded'] },
           },
         ],
         exclusions: [

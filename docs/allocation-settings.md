@@ -53,3 +53,16 @@ the modality and hospital, not excluded. A rule without its own order uses "Choo
 **Rota**: each shift has duties: reporting, vetting, peer review (tick one or more). Only reporting shifts
 receive new studies. Peer reviews go first to radiologists rostered for peer review that day. The Vetting
 page shows who is on vetting duty now.
+
+### Smart allocation steps that learn from history
+
+- **Quickest expected report**: expected minutes until the final report, worked out as the radiologist's
+  current queue (work units in hand × their minutes per unit) plus their usual time for this test.
+  Uses their own last 30 days when they have at least 3 finished reports; otherwise their usual pace,
+  then the team's figures, then a standard 20 minutes per work unit.
+- **Fair share**: the fewest work units given to them today (declined work does not count).
+- **Has the main team's specialty** and **Reports this body part**: experts first, others still eligible.
+
+The study page shows, for every radiologist, the expected report time (and what it was based on), the
+work they have had today, and which preferences they matched. The demo "Everything else" rule uses:
+same patient → quickest expected report → fair share → least loaded.

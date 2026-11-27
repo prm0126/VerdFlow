@@ -124,6 +124,85 @@ describe('smart allocation in a rule', () => {
   });
 });
 
+describe('smart allocation from history', () => {
+  /** Reports `count` studies of a test for a radiologist, each taking `minutes` from acceptance to final. */
+  async function history(code: string, service: string, count: number, minutes: number) {
+    for (let i = 0; i < count; i++) {
+      const acc = `H-${code}-${service}-${i}`;
+      await route({ accession: acc, modality: 'CT', service });
+      await pool.query(
+        `UPDATE studies SET state = 'finalized', reported_by = (SELECT id FROM radiologists WHERE code = $2),
+                accepted_at = now() - make_interval(mins => $3), finalized_at = now() WHERE accession = $1`,
+        [acc, code, minutes],
+      );
+      await pool.query(
+        `UPDATE assignments SET status = 'completed', radiologist_id = (SELECT id FROM radiologists WHERE code = $2), ended_at = now()
+          WHERE study_id = (SELECT id FROM studies WHERE accession = $1)`,
+        [acc, code],
+      );
+    }
+    await pool.query('UPDATE radiologist_state SET active_units = 0');
+  }
+  const smartRule = (steps: string[]) => (d: RuleSetDefinition) => ({
+    ...d,
+    routing: [
+      { id: 'ct', name: 'CT', priority: 1, when: { fact: 'study.modality' as const, op: 'eq' as const, value: 'CT' }, teamCode: 'GENERAL', reasonCode: 'CT', allocation: { steps: steps as never } },
+      ...d.routing.filter((r) => r.id !== 'ct'),
+    ],
+  });
+
+  it('prefers the quickest expected report, from each radiologist own history', async () => {
+    await history('R1', 'CTHEAD', 3, 60);
+    await history('R2', 'CTHEAD', 3, 10);
+    await history('R3', 'CTHEAD', 3, 30);
+    await publish(smartRule(['quickest_turnaround']));
+    const r = await route({ accession: 'Q1', modality: 'CT', service: 'CTHEAD' });
+    expect(r.code).toBe('R2');
+    const smart = Object.fromEntries((r.candidates as unknown as { code: string; smart: { estimateMinutes: number; estimateBasis: string } }[]).map((c) => [c.code, c.smart]));
+    expect(smart.R2).toMatchObject({ estimateMinutes: 10, estimateBasis: 'own_test' });
+    expect(smart.R1.estimateMinutes).toBe(60);
+
+    // A long queue makes the fast reporter slower than the others: 4 units at 5 min/unit + 10 = 30, versus R3 at 30 and R1 at 60.
+    await pool.query(`UPDATE radiologist_state SET active_units = 8 WHERE radiologist_id = (SELECT id FROM radiologists WHERE code = 'R2')`);
+    const q2 = await route({ accession: 'Q2', modality: 'CT', service: 'CTHEAD' });
+    const est = Object.fromEntries((q2.candidates as unknown as { code: string; smart: { estimateMinutes: number } }[]).map((c) => [c.code, c.smart.estimateMinutes]));
+    expect(est.R2).toBeGreaterThan(est.R3);
+    expect(q2.code).toBe('R3');
+  });
+
+  it('falls back to team figures for a radiologist with no history, and shares work fairly over the day', async () => {
+    await history('R1', 'CTHEAD', 3, 40);
+    await history('R2', 'CTHEAD', 1, 10);
+    await publish(smartRule(['quickest_turnaround']));
+    const r = await route({ accession: 'F1', modality: 'CT', service: 'CTHEAD' });
+    const basis = Object.fromEntries((r.candidates as unknown as { code: string; smart: { estimateBasis: string } }[]).map((c) => [c.code, c.smart.estimateBasis]));
+    expect(basis).toEqual({ R1: 'own_test', R2: 'team_test', R3: 'team_test' });
+
+    // R1 and R2 have had work today; R3 has had none.
+    await pool.query('UPDATE radiologist_state SET active_units = 0');
+    await publish(smartRule(['fair_share_today', 'least_loaded']));
+    expect((await route({ accession: 'F2', modality: 'CT', service: 'CTHEAD' })).code).toBe('R3');
+  });
+
+  it('prefers the main team specialty and the study body part', async () => {
+    await fx.masters.save('specialties', { code: 'NEURO', name: 'Neuro' }, fx.adminId);
+    await pool.query(`UPDATE teams SET specialty = 'NEURO' WHERE code = 'NEURO'`);
+    await pool.query(`UPDATE radiologists SET specialties = '{NEURO}' WHERE code = 'R3'`);
+    await pool.query(`UPDATE radiologists SET body_parts = '{HEAD}' WHERE code = 'R2'`);
+    const rule = (steps: string[]) => (d: RuleSetDefinition) => ({
+      ...d,
+      routing: [
+        { id: 'head', name: 'Head', priority: 1, when: { fact: 'study.serviceCode' as const, op: 'eq' as const, value: 'CTHEAD' }, teamCode: 'NEURO', reasonCode: 'HEAD', allocation: { steps: steps as never } },
+        ...d.routing.filter((r) => r.id !== 'head'),
+      ],
+    });
+    await publish(rule(['specialty_match', 'least_loaded']));
+    expect((await route({ accession: 'M1', modality: 'CT', service: 'CTHEAD' })).code).toBe('R3');
+    await publish(rule(['body_part_match', 'least_loaded']));
+    expect((await route({ accession: 'M2', modality: 'CT', service: 'CTHEAD' })).code).toBe('R2');
+  });
+});
+
 describe('shift duties', () => {
   it('gives new studies only to radiologists on a reporting shift, and lists who is on vetting duty', async () => {
     const rota = new RotaService(pool);
