@@ -2,194 +2,321 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="VerdFlow teleradiology workflow orchestrator: the features at a glance.">
-<title>VerdFlow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="VerdFlow product brochure (A4).">
+<title>VerdFlow Brochure</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Source+Sans+3:wght@400;600&display=swap">
 <style>
-/* Layout: teal masthead, a six-step strip, a grid of feature summaries, a small screen gallery, then
-   safeguards and status. Short by design: one idea per card. */
+/* An A4 portrait brochure, six pages. Each .page is exactly 210 x 297 mm and prints one per sheet.
+   Pages use fixed print colours (deep teal panels, white paper, mint line motif); only the backdrop
+   between pages follows the viewer's light or dark theme. On screen the stack is scaled to fit. */
 :root {
-  --bg: #ffffff;
-  --surface: #f3f8f7;
-  --ink: #15302d;
-  --muted: #56706c;
-  --line: #d7e5e2;
+  --backdrop: #dfe8e6;
+  --backdrop-ink: #3d5551;
+  --deep: #04262b;
+  --deeper: #021a1e;
+  --mint: #3ef0c0;
+  --mint-soft: rgb(62 240 192 / 0.18);
   --teal: #0f766e;
-  --teal-deep: #0b4f4a;
-  --teal-soft: #ccfbf1;
-  --on-teal: #ffffff;
-  --code-bg: #0f1f1e;
-  --code-fg: #d6fff9;
-  --code-key: #5eead4;
-  --shadow: 0 1px 2px rgb(11 79 74 / 0.08), 0 8px 24px rgb(11 79 74 / 0.08);
-  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --ink: #12302c;
+  --muted: #4d6763;
+  --paper: #ffffff;
+  --tint: #eef7f5;
+  --line: #d5e4e1;
+  --head: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0c1615; --surface: #13211f; --ink: #e3f2ef; --muted: #9db8b3; --line: #24403c;
-    --teal: #2dd4bf; --teal-deep: #0b4f4a; --teal-soft: #134e48; --on-teal: #ffffff;
-    --code-bg: #071110; --code-fg: #d6fff9; --code-key: #5eead4;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
-    color-scheme: dark;
-  }
+  :root:not([data-theme="light"]) { --backdrop: #0b1214; --backdrop-ink: #9db8b3; color-scheme: dark; }
 }
-:root[data-theme="dark"] {
-  --bg: #0c1615; --surface: #13211f; --ink: #e3f2ef; --muted: #9db8b3; --line: #24403c;
-  --teal: #2dd4bf; --teal-deep: #0b4f4a; --teal-soft: #134e48; --on-teal: #ffffff;
-  --code-bg: #071110; --code-fg: #d6fff9; --code-key: #5eead4;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
-  color-scheme: dark;
-}
+:root[data-theme="dark"] { --backdrop: #0b1214; --backdrop-ink: #9db8b3; color-scheme: dark; }
 
+@page { size: A4 portrait; margin: 0; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--body); }
-.wrap { max-width: 1140px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
-h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.01em; }
-h3 { font-size: 1.12rem; }
-p { margin: 0; max-width: 65ch; }
-.eyebrow { font: 600 0.78rem/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); }
-:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
-section { padding-block: 56px 8px; }
-section > .head { display: grid; gap: 10px; margin-bottom: 26px; }
-section > .head p { color: var(--muted); }
+html, body { margin: 0; }
+body { background: var(--backdrop); font: 10pt/1.5 var(--body); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-/* Masthead */
-.mast { background: var(--teal-deep); color: var(--on-teal); }
-.mast .wrap { padding-block: 60px 52px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
-.mast .eyebrow { color: #99f6e4; }
-.mast h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); margin-block: 14px 16px; letter-spacing: -0.02em; }
-.mast .lede { font-size: 1.18rem; color: #e6fffb; }
-.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-.facts span { border: 1px solid rgb(255 255 255 / 0.35); border-radius: 999px; padding: 4px 12px; font-size: 0.9rem; color: #e6fffb; }
-.hl7card { background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; font: 0.8rem/1.75 var(--mono); overflow-x: auto; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); min-width: 0; }
-.hl7card b { color: var(--code-key); font-weight: 500; }
-.hl7card .arrow { display: block; color: #99f6e4; margin-block: 8px; font-family: var(--body); font-size: 0.9rem; }
-
-/* Steps */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
-.steps li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; counter-increment: s; }
-.steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--teal); color: var(--bg); font: 700 0.85rem/1 var(--display); margin-bottom: 8px; }
-.steps strong { display: block; font-family: var(--display); }
-.steps span { font-size: 0.9rem; color: var(--muted); }
-
-/* Features */
-.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.feature { border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
-.feature.lead { grid-column: span 2; background: var(--surface); border-color: var(--teal); }
-.feature .tag { font: 600 0.72rem/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal); }
-.feature p { font-size: 0.97rem; color: var(--muted); }
-.feature ul { margin: 2px 0 0; padding-left: 1.1rem; display: grid; gap: 3px; font-size: 0.95rem; }
-.feature li::marker { color: var(--teal); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.chips span { border: 1px solid var(--teal); color: var(--ink); background: var(--bg); border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; }
-.chips span.fixed { border-style: dashed; color: var(--muted); }
-
-/* Gallery */
-.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-figure { margin: 0; min-width: 0; }
-figure button { all: unset; cursor: zoom-in; display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--surface); }
-figure button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
-figure img { display: block; width: 100%; height: auto; aspect-ratio: 1400 / 880; object-fit: cover; object-position: top left; }
-figcaption { font-size: 0.92rem; margin-top: 8px; }
-figcaption strong { font-family: var(--display); }
-figcaption span { color: var(--muted); }
-
-/* Safeguards and status */
-.guards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
-.guards li { background: var(--surface); border-radius: 10px; padding: 14px 16px; font-size: 0.95rem; }
-.guards strong { display: block; font-family: var(--display); font-size: 1rem; }
-.status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.status > div { border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-.status h3 { margin-bottom: 8px; }
-.status ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; font-size: 0.95rem; }
-.pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 0.8rem; font-weight: 600; margin-left: 6px; vertical-align: 2px; }
-.pill.ready { background: var(--teal-soft); color: var(--teal-deep); }
-.pill.next { border: 1px solid var(--line); color: var(--muted); }
-:root[data-theme="dark"] .pill.ready { color: #ccfbf1; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.ready { color: #ccfbf1; } }
-
-footer { border-top: 1px solid var(--line); margin-top: 56px; }
-footer .wrap { padding-block: 24px 36px; color: var(--muted); font-size: 0.9rem; }
-
-/* Lightbox */
-.lightbox { position: fixed; inset: 0; z-index: 50; background: rgb(6 20 19 / 0.88); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); cursor: zoom-out; }
-.lightbox[hidden] { display: none; }
-.lightbox img { max-width: min(1400px, 100%); max-height: calc(100vh - 80px); border-radius: 8px; }
-.lightbox p { color: #e6fffb; margin-top: 10px; text-align: center; max-width: none; }
-
-@media (max-width: 960px) {
-  .mast .wrap { grid-template-columns: minmax(0, 1fr); padding-block: 44px 40px; }
-  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .features, .gallery, .guards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.viewer-note { text-align: center; color: var(--backdrop-ink); font: 13px/1.4 var(--body); padding: 18px max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px)); }
+.stack { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 18px 0 40px; transform-origin: top center; }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--paper); box-shadow: 0 6px 30px rgb(0 0 0 / 0.18); flex: none; }
+@media print {
+  body { background: none; }
+  .viewer-note { display: none; }
+  .stack { display: block; padding: 0; gap: 0; zoom: 1 !important; }
+  .page { box-shadow: none; break-after: page; }
+  .page:last-child { break-after: auto; }
 }
-@media (max-width: 620px) {
-  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .features, .gallery, .guards, .status { grid-template-columns: minmax(0, 1fr); }
-  .feature.lead { grid-column: auto; }
-}
+
+h1, h2, h3 { font-family: var(--head); margin: 0; line-height: 1.12; letter-spacing: -0.01em; }
+p { margin: 0 0 3mm; }
+.kicker { font: 700 7.5pt/1 var(--head); letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal); }
+.dark { background: var(--deep); color: #e8fbf6; }
+.dark .kicker { color: var(--mint); }
+.motif { position: absolute; pointer-events: none; }
+.motif path, .motif line { fill: none; stroke: var(--mint); stroke-width: 1.6; }
+.motif .dot { fill: var(--mint); }
+.motif .ring { fill: none; stroke: var(--mint); stroke-width: 1.6; }
+.art path, .art ellipse, .art line, .art rect, .art polyline, .art circle { fill: none; stroke: var(--mint); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.art .fill { fill: rgb(62 240 192 / 0.12); }
+.art .soft { stroke: rgb(232 251 246 / 0.55); }
+.art .node { fill: var(--mint); stroke: none; }
+.brand { display: flex; align-items: center; gap: 2.5mm; font: 800 13pt/1 var(--head); letter-spacing: -0.01em; }
+.brand svg { width: 8mm; height: 8mm; }
+.folio { position: absolute; bottom: 9mm; left: 16mm; right: 16mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
+.dark .folio, .folio.light { color: rgb(232 251 246 / 0.6); }
+.screen { border-radius: 2.2mm; overflow: hidden; background: #0f1f1e; border: 0.6mm solid #0f1f1e; box-shadow: 0 4mm 12mm rgb(0 0 0 / 0.35); }
+.screen img { display: block; width: 100%; height: auto; }
+.screen.crop img { height: 100%; object-fit: cover; object-position: top left; }
+
+/* Page 1: cover */
+.cover { background: radial-gradient(120mm 120mm at 85% 18%, #0a4a50 0%, transparent 70%), linear-gradient(160deg, var(--deep) 0%, var(--deeper) 100%); color: #e8fbf6; }
+.cover .brand { position: absolute; top: 16mm; left: 16mm; color: #fff; }
+.cover .titleblock { position: absolute; left: 16mm; right: 30mm; top: 108mm; }
+.cover h1 { font-size: 40pt; font-weight: 800; color: #fff; }
+.cover h1 em { font-style: normal; color: var(--mint); }
+.cover .sub { margin-top: 7mm; font-size: 13pt; line-height: 1.45; max-width: 140mm; color: rgb(232 251 246 / 0.85); }
+.cover .tags { position: absolute; left: 16mm; top: 88mm; color: var(--mint); }
+.cover .art { position: absolute; right: 8mm; bottom: 26mm; width: 120mm; }
+.cover .edition { position: absolute; left: 16mm; bottom: 14mm; font-size: 8.5pt; color: rgb(232 251 246 / 0.7); }
+
+/* Page 2: introduction */
+.intro .top { padding: 20mm 16mm 0; }
+.intro h2 { font-size: 24pt; max-width: 150mm; margin: 4mm 0 8mm; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm; }
+.cols3 h3 { font-size: 10.5pt; margin-bottom: 2mm; color: var(--teal); }
+.cols3 p { font-size: 9.5pt; color: #2a4642; }
+.intro .band { position: absolute; left: 0; right: 0; bottom: 0; height: 160mm; }
+.stats { position: absolute; left: 16mm; top: 30mm; width: 72mm; display: grid; gap: 9mm; }
+.stat b { display: block; font: 800 26pt/1 var(--head); color: var(--mint); }
+.stat span { display: block; margin-top: 1.5mm; font-size: 9pt; line-height: 1.4; color: rgb(232 251 246 / 0.82); }
+.intro .band .screen { position: absolute; right: -16mm; top: -26mm; width: 132mm; }
+.intro .band .note { position: absolute; left: 16mm; bottom: 20mm; width: 70mm; font-size: 7pt; color: rgb(232 251 246 / 0.55); }
+
+/* Page 3: how it works (split) */
+.split { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }
+.split .left { position: relative; background: linear-gradient(180deg, #e9f5f2, #d9ece8); }
+.split .right { position: relative; padding: 0 14mm 0 12mm; display: flex; flex-direction: column; justify-content: center; }
+.flowsteps { position: absolute; left: 22mm; top: 34mm; bottom: 34mm; width: 70mm; }
+.flowsteps .rail { position: absolute; left: 4mm; top: 2mm; bottom: 2mm; width: 0.6mm; background: var(--teal); }
+.flowsteps ol { list-style: none; margin: 0; padding: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; counter-reset: s; }
+.flowsteps li { position: relative; padding-left: 15mm; counter-increment: s; }
+.flowsteps li::before { content: counter(s); position: absolute; left: 0; top: -0.5mm; width: 9mm; height: 9mm; border-radius: 50%; background: var(--deep); color: var(--mint); display: grid; place-items: center; font: 800 9pt/1 var(--head); box-shadow: 0 0 0 1.2mm #e3f2ef; }
+.flowsteps b { display: block; font: 700 11pt/1.2 var(--head); color: var(--deep); }
+.flowsteps span { font-size: 8.5pt; color: var(--muted); }
+.split h2 { font-size: 22pt; font-weight: 500; color: #fff; margin-bottom: 8mm; line-height: 1.2; }
+.split h2 strong { font-weight: 800; color: var(--mint); }
+.bullets { list-style: none; padding: 0; margin: 0; display: grid; gap: 3mm; }
+.bullets li { position: relative; padding-left: 5mm; font-size: 9.5pt; color: rgb(232 251 246 / 0.9); }
+.bullets li::before { content: ""; position: absolute; left: 0; top: 2mm; width: 1.6mm; height: 1.6mm; background: var(--mint); transform: rotate(45deg); }
+.split .art { width: 82mm; margin-top: 12mm; }
+
+/* Page 4: smart allocation */
+.smart .top { padding: 20mm 16mm 0; }
+.smart h2 { font-size: 24pt; margin: 4mm 0 7mm; max-width: 165mm; }
+.funnel { display: grid; grid-template-columns: 1fr 12mm 1.25fr; align-items: stretch; margin-top: 6mm; }
+.funnel .box { border-radius: 3mm; padding: 5mm 6mm; }
+.funnel .checks { background: var(--tint); border: 0.3mm solid var(--line); }
+.funnel .rank { background: var(--deep); color: #e8fbf6; }
+.funnel h3 { font-size: 10pt; margin-bottom: 3mm; }
+.funnel .rank h3 { color: var(--mint); }
+.funnel ul { margin: 0; padding-left: 4mm; font-size: 8.8pt; display: grid; gap: 1.2mm; }
+.funnel .arrow { display: grid; place-items: center; }
+.chipset { display: flex; flex-wrap: wrap; gap: 1.6mm; }
+.chipset span { border: 0.3mm solid var(--mint); border-radius: 10mm; padding: 0.8mm 2.6mm; font-size: 8pt; color: #e8fbf6; }
+.chipset span b { color: var(--mint); font-weight: 600; margin-right: 1mm; }
+.smart .shots { position: absolute; left: 0; right: 0; bottom: 0; height: 128mm; }
+.smart .shots .screen { position: absolute; }
+.smart .shots .s1 { left: 16mm; top: 22mm; width: 108mm; height: 70mm; }
+.smart .shots .s2 { right: 16mm; top: 38mm; width: 96mm; height: 62mm; }
+.smart .shots .cap { position: absolute; font-size: 7.5pt; color: rgb(232 251 246 / 0.7); }
+
+/* Page 5: features */
+.features .top { padding: 20mm 16mm 0; }
+.features h2 { font-size: 24pt; margin: 4mm 0 8mm; }
+.fgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm 7mm; }
+.fgrid svg { width: 10mm; height: 10mm; margin-bottom: 2.5mm; }
+.fgrid svg * { fill: none; stroke: var(--teal); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fgrid h3 { font-size: 10.5pt; margin-bottom: 1.5mm; }
+.fgrid p { font-size: 9pt; color: #2a4642; }
+.features .statement { position: absolute; left: 0; right: 0; bottom: 0; height: 124mm; overflow: hidden; }
+.statement .quote { position: absolute; left: 16mm; top: 30mm; width: 96mm; }
+.statement .quote .mark { font: 800 34pt/0.8 var(--head); color: var(--mint); letter-spacing: -0.1em; }
+.statement .quote p { font: 500 15pt/1.35 var(--head); color: #fff; margin: 3mm 0 5mm; }
+.statement .quote small { font: 700 8.5pt/1.3 var(--head); color: rgb(232 251 246 / 0.75); }
+.statement .art { position: absolute; right: -8mm; bottom: -10mm; width: 132mm; }
+
+/* Page 6: back cover */
+.back { background: linear-gradient(165deg, var(--deep), var(--deeper)); color: #e8fbf6; padding: 20mm 16mm 0; }
+.back h2 { font-size: 22pt; color: #fff; margin: 4mm 0 7mm; }
+.guards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 10mm; }
+.guards div { border: 0.3mm solid rgb(62 240 192 / 0.35); border-radius: 2.5mm; padding: 4mm; font-size: 8.5pt; color: rgb(232 251 246 / 0.82); }
+.guards b { display: block; font: 700 9.5pt/1.2 var(--head); color: #fff; margin-bottom: 1mm; }
+.ready { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; margin-bottom: 12mm; }
+.ready h3 { font-size: 11pt; color: var(--mint); margin-bottom: 2.5mm; }
+.ready ul { margin: 0; padding-left: 4mm; font-size: 9pt; display: grid; gap: 1.2mm; color: rgb(232 251 246 / 0.88); }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; }
+.thumbs .screen { height: 52mm; box-shadow: none; border-color: rgb(62 240 192 / 0.3); }
+.thumbs figcaption { font-size: 7.5pt; margin-top: 1.5mm; color: rgb(232 251 246 / 0.7); }
+.thumbs figure { margin: 0; }
+.back .cta { position: absolute; left: 16mm; right: 16mm; bottom: 30mm; display: flex; justify-content: space-between; align-items: end; border-top: 0.3mm solid rgb(62 240 192 / 0.35); padding-top: 6mm; }
+.back .cta h3 { font-size: 15pt; color: #fff; }
+.back .cta p { margin: 1.5mm 0 0; font-size: 9pt; color: rgb(232 251 246 / 0.75); }
+.back .fine { position: absolute; left: 16mm; right: 16mm; bottom: 12mm; font-size: 6.8pt; line-height: 1.4; color: rgb(232 251 246 / 0.5); }
 </style>
 </head>
 <body>
 
-<header class="mast">
-  <div class="wrap">
-    <div>
-      <div class="eyebrow">Teleradiology workflow orchestrator</div>
-      <h1>VerdFlow</h1>
-      <p class="lede">Takes imaging orders from the hospital, picks the right radiologist using rules your team approves, sends the work to the reporting system and follows each study to the final report.</p>
-      <div class="facts">
-        <span>HL7 in and out through Mirth</span>
-        <span>Smart allocation</span>
-        <span>Rota, breaks and duties respected</span>
-        <span>Every decision explained</span>
+
+<p class="viewer-note">A4 portrait brochure, six pages · <a href="VerdFlow-Brochure-A4.pdf" style="color:inherit">download the PDF</a></p>
+
+<div class="stack" id="stack">
+
+  <!-- 1 · Cover -->
+  <section class="page cover" aria-label="Cover">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7 L16 26 L27 7" fill="none" stroke="#3ef0c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="26" r="3.2" fill="#3ef0c0"/><circle cx="5" cy="7" r="2.4" fill="#fff"/><circle cx="27" cy="7" r="2.4" fill="#fff"/></svg>
+      VerdFlow
+    </div>
+    <svg class="motif" viewBox="0 0 794 1123" width="100%" height="100%" style="inset:0" aria-hidden="true">
+      <line x1="640" y1="0" x2="640" y2="300"/>
+      <path d="M640 300 C640 360, 600 380, 540 380 L380 380"/>
+      <circle class="dot" cx="640" cy="120" r="9"/>
+      <rect class="dot" x="629" y="200" width="22" height="22" transform="rotate(45 640 211)"/>
+      <circle class="ring" cx="380" cy="380" r="10"/>
+      <line x1="0" y1="300" x2="200" y2="300"/>
+      <rect class="dot" x="140" y="290" width="20" height="20" transform="rotate(45 150 300)"/>
+    </svg>
+    <div class="tags kicker">Teleradiology workflow orchestration</div>
+    <div class="titleblock">
+      <h1>The right radiologist<br>for <em>every study.</em></h1>
+      <p class="sub">VerdFlow receives imaging orders, applies the rules your team approves, chooses the best available radiologist and follows each study to the final report, with every decision explained.</p>
+    </div>
+    <svg class="art" viewBox="0 0 460 300" aria-hidden="true">
+      <!-- isometric scanner: gantry ring, base and patient table -->
+      <ellipse class="fill" cx="170" cy="130" rx="92" ry="112"/>
+      <ellipse cx="170" cy="130" rx="92" ry="112"/>
+      <ellipse cx="170" cy="130" rx="44" ry="54" class="soft"/>
+      <path d="M170 18 C240 18, 262 70, 262 130 C262 200, 230 242, 170 242"/>
+      <path d="M200 22 C268 30, 290 80, 290 136 C290 200, 256 240, 196 244"/>
+      <path d="M116 222 L104 268 L262 268 L244 222"/>
+      <path d="M150 150 L420 196 L420 210 L150 164 Z" class="fill"/>
+      <path d="M150 150 L420 196 L420 210 L150 164 Z"/>
+      <path d="M300 186 L300 262 M380 200 L380 262 M290 262 L400 262"/>
+      <circle class="node" cx="170" cy="18" r="4"/><circle class="node" cx="262" cy="130" r="4"/><circle class="node" cx="420" cy="196" r="4"/>
+      <polyline points="420,196 444,170 444,110" class="soft"/><circle class="node" cx="444" cy="110" r="4"/>
+      <polyline points="78,130 30,130 30,70" class="soft"/><circle class="node" cx="30" cy="70" r="4"/>
+    </svg>
+    <div class="edition">Product brochure · 2026 edition</div>
+  </section>
+
+  <!-- 2 · Introduction -->
+  <section class="page intro" aria-label="Introduction">
+    <div class="top">
+      <div class="kicker">Why VerdFlow</div>
+      <h2>Teleradiology at scale needs more than a worklist</h2>
+      <div class="cols3">
+        <div>
+          <h3>The challenge</h3>
+          <p>Orders arrive from many hospitals around the clock. Choosing who reports each study by hand is slow, uneven and hard to audit, and the wrong choice costs time for patients and radiologists alike.</p>
+        </div>
+        <div>
+          <h3>The VerdFlow approach</h3>
+          <p>Every order is checked against rules your clinical leads approve. Only radiologists who are on shift, present, not on a break and privileged for the study are considered, then the best match is chosen in the order you set.</p>
+        </div>
+        <div>
+          <h3>The outcome</h3>
+          <p>Faster reports, fair workloads and decisions anyone can follow. Each choice is recorded with its facts, the rule version and the reason every other radiologist was not chosen.</p>
+        </div>
       </div>
     </div>
-    <div class="hl7card" aria-label="An order coming in and the assignment going out">
-      <b>ORC</b>|NW|PL1|ACC1<br>
-      <b>OBR</b>|1|PL1|ACC1|CTHEAD^CT head|…|CT
-      <span class="arrow">↓ CT → MSK team · same patient first · quickest expected report</span>
-      <b>ZAS</b>|a6f1…|1|EXT-R001^Dr Asha Patel|MSK|ASSIGNED<br>
-      <b>MSA</b>|AA|VF0000000389 <span style="color:#99f6e4">← accepted</span>
+    <div class="band dark">
+      <div class="stats">
+        <div class="stat"><b>6 steps</b><span>from order to peer review, in one traceable path</span></div>
+        <div class="stat"><b>9 ways</b><span>to choose between eligible radiologists, set per rule</span></div>
+        <div class="stat"><b>100%</b><span>of decisions recorded with their reasons</span></div>
+        <div class="stat"><b>60 / s</b><span>orders handled steadily in testing, with 95% of decisions in about a third of a second*</span></div>
+      </div>
+      <div class="screen"><img src="img/dashboard.png" alt="VerdFlow operations dashboard"></div>
+      <p class="note">* Measured on a single test machine with synthetic orders. Results vary with hardware and message mix.</p>
+      <div class="folio light"><span>VerdFlow · Product brochure</span><span>2</span></div>
     </div>
-  </div>
-</header>
+  </section>
 
-<main>
-  <div class="wrap">
-    <section aria-labelledby="how-h">
-      <div class="head">
-        <div class="eyebrow">How it works</div>
-        <h2 id="how-h">From order to peer review in six steps</h2>
+  <!-- 3 · How it works -->
+  <section class="page" aria-label="How it works">
+    <div class="split">
+      <div class="left">
+        <div class="flowsteps">
+          <div class="rail"></div>
+          <ol>
+            <li><b>Receive</b><span>HL7 orders from the hospital, stored before they are acknowledged</span></li>
+            <li><b>Vet</b><span>Tests that need it wait for a protocol approval</span></li>
+            <li><b>Decide</b><span>Approved rules choose the teams and named radiologists</span></li>
+            <li><b>Assign</b><span>The best match is reserved and sent to the reporting system</span></li>
+            <li><b>Report</b><span>Accept, decline, preliminary and final; declines re-route</span></li>
+            <li><b>Review</b><span>Turnaround tracked; a share of reports peer reviewed</span></li>
+          </ol>
+        </div>
+        <div class="folio"><span>VerdFlow · Product brochure</span><span>3</span></div>
       </div>
-      <ol class="steps">
-        <li><strong>Receive</strong><span>Orders arrive as HL7 and are stored before they are acknowledged.</span></li>
-        <li><strong>Vet</strong><span>Tests that need it wait for a radiologist to approve a protocol.</span></li>
-        <li><strong>Decide</strong><span>Approved rules choose the teams; every radiologist is checked.</span></li>
-        <li><strong>Assign</strong><span>The best match is reserved and sent to the reporting system.</span></li>
-        <li><strong>Report</strong><span>Accept, decline, preliminary and final come back; declines re-route.</span></li>
-        <li><strong>Review</strong><span>Turnaround is tracked and a share of reports is peer reviewed.</span></li>
-      </ol>
-    </section>
+      <div class="right dark">
+        <div class="kicker" style="margin-bottom:5mm">How it works</div>
+        <h2>One flow from order<br>to final report, <strong>with every step on record:</strong></h2>
+        <ul class="bullets">
+          <li>Connect to your hospitals and reporting partner through HL7 v2 and Mirth, with every message readable field by field</li>
+          <li>Respect the rota automatically: shifts, duties, planned breaks, leave and clock-in time</li>
+          <li>Keep the same patient with the same radiologist when it is safe to do so</li>
+          <li>Track turnaround targets by priority and escalate before they are missed</li>
+          <li>See every study's journey, from the first message to the final report</li>
+        </ul>
+        <svg class="art" viewBox="0 0 330 150" aria-hidden="true">
+          <!-- hospitals connected to VerdFlow and on to reporting -->
+          <rect x="10" y="20" width="60" height="40" rx="4" class="fill"/><rect x="10" y="20" width="60" height="40" rx="4"/>
+          <rect x="10" y="90" width="60" height="40" rx="4" class="fill"/><rect x="10" y="90" width="60" height="40" rx="4"/>
+          <path d="M30 40 h20 M40 30 v20 M30 110 h20 M40 100 v20" class="soft"/>
+          <circle cx="165" cy="75" r="34" class="fill"/><circle cx="165" cy="75" r="34"/>
+          <path d="M150 62 L165 90 L180 62" /><circle class="node" cx="165" cy="90" r="3.5"/>
+          <rect x="260" y="50" width="60" height="50" rx="4" class="fill"/><rect x="260" y="50" width="60" height="50" rx="4"/>
+          <path d="M272 64 h36 M272 75 h28 M272 86 h32" class="soft"/>
+          <path d="M70 40 C105 40, 110 65, 131 70"/><path d="M70 110 C105 110, 110 85, 131 80"/><path d="M199 75 L260 75"/>
+          <circle class="node" cx="70" cy="40" r="3.5"/><circle class="node" cx="70" cy="110" r="3.5"/><circle class="node" cx="260" cy="75" r="3.5"/>
+        </svg>
+        <div class="folio light" style="left:12mm;right:14mm"><span></span><span></span></div>
+      </div>
+    </div>
+  </section>
 
-    <section aria-labelledby="features-h">
-      <div class="head">
-        <div class="eyebrow">What it does</div>
-        <h2 id="features-h">The features at a glance</h2>
+  <!-- 4 · Smart allocation -->
+  <section class="page smart" aria-label="Smart allocation">
+    <div class="top">
+      <div class="kicker">Smart allocation</div>
+      <h2>Safety checks first. Then the best match, in the order you choose.</h2>
+      <div class="cols3">
+        <p>Every routing rule carries its own allocation order. Clinical leads decide what matters most for each kind of study: continuity for the patient, speed of report, fairness across the team or subspecialty expertise.</p>
+        <p>Expected report times are worked out from each radiologist's own last 30 days: the work already in hand at their usual pace, plus their usual time for this test. Where history is thin, team figures are used.</p>
+        <p>Nothing here can override safety. A radiologist who is off shift, on a break, inactive, at capacity or without the privilege is never chosen, and the record says exactly why.</p>
       </div>
-      <div class="features">
-        <div class="feature lead">
-          <div class="tag">Smart allocation</div>
-          <h3>Each rule decides how to choose the radiologist, in the order you set</h3>
-          <div class="chips">
-            <span>Same patient, same doctor</span>
-            <span>Quickest expected report</span>
-            <span>Fair share of the day</span>
+      <div class="funnel">
+        <div class="box checks">
+          <h3>Always checked, for every radiologist</h3>
+          <ul>
+            <li>On a reporting shift now</li>
+            <li>Not on a break, leave or training</li>
+            <li>Signed in and active, status Ready</li>
+            <li>Has capacity for the study</li>
+            <li>May report this modality and hospital</li>
+            <li>Not excluded by an exclusion rule</li>
+          </ul>
+        </div>
+        <div class="arrow"><svg viewBox="0 0 30 30" width="9mm" height="9mm" aria-hidden="true"><path d="M4 15 H24 M17 8 L24 15 L17 22" fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="box rank">
+          <h3>Then ranked by the rule's order</h3>
+          <div class="chipset">
+            <span><b>1</b>Same patient, same doctor</span>
+            <span><b>2</b>Quickest expected report</span>
+            <span><b>3</b>Fair share of the day</span>
             <span>Main team first</span>
             <span>Named doctors first</span>
             <span>Specialty match</span>
@@ -197,142 +324,152 @@ footer .wrap { padding-block: 24px 36px; color: var(--muted); font-size: 0.9rem;
             <span>First to clock in</span>
             <span>Least loaded</span>
           </div>
-          <p>Expected report times come from each doctor's own last 30 days. Safety checks always come first: on shift, not on a break, signed in and active, has capacity, holds the privilege.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Rules</div>
-          <h3>Routing you approve</h3>
-          <p>Build rules from dropdowns: hospital, modality, test, priority, visit type, body part. Send work to several teams or named doctors, with a clear priority order. A second person approves every change.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Teams and masters</div>
-          <h3>One source of truth</h3>
-          <p>Masters for hospitals, rooms, modalities, tests, specialties and body parts. Create a team by choosing a specialty, then the doctors who have it, and link its rules with a priority.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Rota</div>
-          <h3>Shifts, breaks and duties</h3>
-          <p>Shifts carry duties (reporting, vetting, peer review). Nothing is allocated during a break, leave or outside a reporting shift. Clock-in time is tracked.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Clinical workflow</div>
-          <h3>Vetting, turnaround, peer review</h3>
-          <p>Protocol approval before routing, turnaround targets per priority with automatic escalations, and independent peer review with a daily limit.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Operations</div>
-          <h3>See everything, explain everything</h3>
-          <p>A live dashboard and worklist. Every study shows why each doctor was chosen or left out, the figures used, and every message sent.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Integration</div>
-          <h3>HL7 you can read and test</h3>
-          <p>Full log of messages received and sent, field by field, with acknowledgment tracking. Send test messages through the real intake path.</p>
-        </div>
-        <div class="feature">
-          <div class="tag">Assistant</div>
-          <h3>Ask in plain English</h3>
-          <p>"What is scheduled under my name?" Rota, duties, work and turnaround answered from VerdFlow's own data, read-only, without patient identifiers.</p>
         </div>
       </div>
-    </section>
+    </div>
+    <div class="shots dark">
+      <svg class="motif" viewBox="0 0 794 408" width="100%" height="100%" style="inset:0" aria-hidden="true">
+        <line x1="0" y1="40" x2="794" y2="40" style="stroke-opacity:.35"/>
+        <circle class="dot" cx="470" cy="40" r="6"/>
+        <rect class="dot" x="140" y="32" width="16" height="16" transform="rotate(45 148 40)"/>
+      </svg>
+      <div class="screen crop s1"><img style="object-position: top right; transform: scale(1.55); transform-origin: 96% 0" src="img/rules.png" alt="A routing rule with its smart allocation order"></div>
+      <div class="screen crop s2"><img src="img/decision.png" alt="Why this radiologist: expected report, work today and matches"></div>
+      <span class="cap" style="left:16mm;top:96mm">Set the order inside each rule</span>
+      <span class="cap" style="right:16mm;top:104mm">See the figures behind every choice</span>
+      <div class="folio light"><span>VerdFlow · Product brochure</span><span>4</span></div>
+    </div>
+  </section>
 
-    <section aria-labelledby="see-h">
-      <div class="head">
-        <div class="eyebrow">See it</div>
-        <h2 id="see-h">A few of the screens</h2>
-        <p>Tap a screen to see it full size.</p>
-      </div>
-      <div class="gallery">
-        <figure><button type="button" data-full="img/dashboard.png" aria-label="Enlarge: Operations dashboard"><img src="img/dashboard.png" alt="Operations dashboard with a written briefing and figures for intake, attention, studies and delivery" loading="lazy" width="1400" height="880"></button><figcaption><strong>Dashboard</strong> <span>· the whole service at a glance</span></figcaption></figure>
-        <figure><button type="button" data-full="img/rules.png" aria-label="Enlarge: Rule with smart allocation"><img src="img/rules.png" alt="A routing rule with teams, named radiologists and its smart allocation order" loading="lazy" width="1400" height="880"></button><figcaption><strong>Rules</strong> <span>· teams, doctors and smart allocation order</span></figcaption></figure>
-        <figure><button type="button" data-full="img/decision.png" aria-label="Enlarge: Decision trace"><img src="img/decision.png" alt="Why this radiologist: each candidate with expected report time, work today and matches" loading="lazy" width="1400" height="880"></button><figcaption><strong>Every decision explained</strong> <span>· expected report, work today, matches</span></figcaption></figure>
-        <figure><button type="button" data-full="img/team.png" aria-label="Enlarge: Team builder"><img src="img/team.png" alt="Team builder with a specialty and the radiologists who have it" loading="lazy" width="1400" height="880"></button><figcaption><strong>Team builder</strong> <span>· choose a specialty, then the doctors</span></figcaption></figure>
-        <figure><button type="button" data-full="img/rota.png" aria-label="Enlarge: Rota"><img src="img/rota.png" alt="Weekly rota with shifts and duties per radiologist" loading="lazy" width="1400" height="880"></button><figcaption><strong>Rota</strong> <span>· shifts with reporting, vetting and peer review duties</span></figcaption></figure>
-        <figure><button type="button" data-full="img/assistant.png" aria-label="Enlarge: Assistant"><img src="img/assistant.png" alt="Assistant answering what is scheduled under a radiologist's name" loading="lazy" width="1400" height="880"></button><figcaption><strong>Assistant</strong> <span>· "What is scheduled under my name?"</span></figcaption></figure>
-      </div>
-    </section>
-
-    <section aria-labelledby="safe-h">
-      <div class="head">
-        <div class="eyebrow">Built in</div>
-        <h2 id="safe-h">Safeguards</h2>
-      </div>
-      <ul class="guards">
-        <li><strong>No lost orders</strong>Stored before acknowledged; retries processed once.</li>
-        <li><strong>No double booking</strong>One active assignment per study, checked under a lock.</li>
-        <li><strong>No guessing</strong>Missing data never counts as a match.</li>
-        <li><strong>No conflicting HL7</strong>Retries reuse the same control ID.</li>
-        <li><strong>No quiet rule changes</strong>Second-person approval; each decision keeps its rule version.</li>
-        <li><strong>Secure and audited</strong>Roles, account lockout, set-password links (never emailed passwords) and an audit log nobody can change.</li>
-      </ul>
-    </section>
-
-    <section aria-labelledby="status-h">
-      <div class="head">
-        <div class="eyebrow">Where it stands</div>
-        <h2 id="status-h">Ready for a pilot</h2>
-      </div>
-      <div class="status">
+  <!-- 5 · Features -->
+  <section class="page features" aria-label="Features">
+    <div class="top">
+      <div class="kicker">Features</div>
+      <h2>Everything a reporting service needs</h2>
+      <div class="fgrid">
         <div>
-          <h3>Ready <span class="pill ready">Pilot</span></h3>
-          <ul>
-            <li>HL7 intake, rules, smart allocation and outbound HL7</li>
-            <li>Masters, teams, rota with duties, breaks and clock-in</li>
-            <li>Vetting, turnaround, escalations, peer review</li>
-            <li>Assistant, monitoring, audit, deployment files</li>
-          </ul>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 12 H32 M8 20 H32 M8 28 H32"/><circle cx="14" cy="12" r="3"/><circle cx="26" cy="20" r="3"/><circle cx="18" cy="28" r="3"/></svg>
+          <h3>Rules you approve</h3>
+          <p>Build routing from dropdowns: hospital, modality, test, priority, visit type, body part. Send work to several teams or named radiologists. A second person approves every change.</p>
         </div>
         <div>
-          <h3>Next <span class="pill next">Planned</span></h3>
-          <ul>
-            <li>National scale (Kafka, several database clusters, workflow engine)</li>
-            <li>Single sign-on and multi-factor sign-in</li>
-            <li>Shift handover and recurring rota patterns</li>
-            <li>Interface specification signed with the reporting partner</li>
-          </ul>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="14" cy="14" r="5"/><circle cx="27" cy="16" r="4"/><path d="M5 32 C5 24, 23 24, 23 32 M22 31 C22 25, 35 25, 35 31"/></svg>
+          <h3>Teams and masters</h3>
+          <p>One source of truth for hospitals, rooms, modalities, tests, specialties and body parts. Build a team by choosing a specialty, then the radiologists who have it.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="9" width="26" height="24" rx="3"/><path d="M7 16 H33 M14 5 V12 M26 5 V12 M13 22 h4 M21 22 h4 M13 27 h4"/></svg>
+          <h3>Rota, breaks and duties</h3>
+          <p>Shifts carry duties: reporting, vetting or peer review. No new work during a break, leave or outside a reporting shift. Clock-in time is tracked for fair ordering.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 L33 10 V20 C33 28, 27 33, 20 35 C13 33, 7 28, 7 20 V10 Z"/><path d="M14 20 L18 24 L26 16"/></svg>
+          <h3>Clinical workflow</h3>
+          <p>Protocol vetting before routing, turnaround targets per priority with automatic escalation, and independent peer review with a daily limit per reviewer.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 14 H28 M22 8 L28 14 L22 20 M34 26 H12 M18 20 L12 26 L18 32"/></svg>
+          <h3>HL7 integration</h3>
+          <p>A full log of messages received and sent, readable field by field, with acknowledgment tracking. Test messages run through the real intake path, fully audited.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 9 H33 V27 H19 L12 33 V27 H7 Z"/><path d="M13 16 h14 M13 21 h9"/></svg>
+          <h3>Assistant</h3>
+          <p>Ask "What is scheduled under my name?" and get rota, duties, work and turnaround from VerdFlow's own data. Read-only, and never sees patient identifiers.</p>
         </div>
       </div>
-    </section>
-  </div>
-</main>
+    </div>
+    <div class="statement dark">
+      <div class="quote">
+        <div class="mark">//</div>
+        <p>Safety checks first. Preferences second. Every decision recorded, with the rule version it used.</p>
+        <small>The VerdFlow design principle</small>
+      </div>
+      <svg class="art" viewBox="0 0 460 330" aria-hidden="true">
+        <!-- a network of reporting sites on an arc -->
+        <path d="M10 320 C90 120, 360 60, 460 90" class="soft"/>
+        <path d="M60 330 C130 170, 360 120, 460 140"/>
+        <path d="M120 330 C180 220, 360 180, 460 196" class="soft"/>
+        <g>
+          <circle class="node" cx="95" cy="236" r="4"/><circle class="node" cx="170" cy="176" r="4"/><circle class="node" cx="262" cy="140" r="4"/>
+          <circle class="node" cx="352" cy="128" r="4"/><circle class="node" cx="214" cy="248" r="4"/><circle class="node" cx="318" cy="200" r="4"/>
+        </g>
+        <path d="M95 236 L170 176 L262 140 L352 128 M170 176 L214 248 L318 200 L352 128 M262 140 L318 200" class="soft"/>
+        <circle cx="262" cy="140" r="14"/><circle cx="262" cy="140" r="26" class="soft"/>
+      </svg>
+      <div class="folio light"><span>VerdFlow · Product brochure</span><span>5</span></div>
+    </div>
+  </section>
 
-<footer>
-  <div class="wrap">Screens show synthetic demo data (City Hospital, demo radiologists, test patients). No real patient data appears.</div>
-</footer>
-
-<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screen, full size" tabindex="-1">
-  <div>
-    <img id="lightbox-img" alt="">
-    <p id="lightbox-cap"></p>
-  </div>
+  <!-- 6 · Back cover -->
+  <section class="page back" aria-label="Safeguards and readiness">
+    <div class="kicker">Built in</div>
+    <h2>Safeguards you can rely on</h2>
+    <div class="guards">
+      <div><b>No lost orders</b>Stored before acknowledged; retries processed once.</div>
+      <div><b>No double booking</b>One active assignment per study, checked under a lock.</div>
+      <div><b>No guessing</b>Missing data never counts as a match.</div>
+      <div><b>No conflicting HL7</b>Retries reuse the same control ID.</div>
+      <div><b>No quiet rule changes</b>Second-person approval; each decision keeps its rule version.</div>
+      <div><b>Secure and audited</b>Role-based access, set-password links, an audit log nobody can change.</div>
+    </div>
+    <div class="ready">
+      <div>
+        <h3>Ready for a pilot</h3>
+        <ul>
+          <li>HL7 intake, rules, smart allocation and outbound HL7</li>
+          <li>Masters, teams, rota with duties, breaks and clock-in</li>
+          <li>Vetting, turnaround, escalations and peer review</li>
+          <li>Assistant, monitoring, audit and deployment files</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Planned next</h3>
+        <ul>
+          <li>National scale: message streaming and several database clusters</li>
+          <li>Single sign-on and multi-factor sign-in</li>
+          <li>Shift handover and recurring rota patterns</li>
+          <li>Interface specification signed with the reporting partner</li>
+        </ul>
+      </div>
+    </div>
+    <div class="thumbs">
+      <figure><div class="screen crop"><img src="img/team.png" alt="Team builder"></div><figcaption>Team builder</figcaption></figure>
+      <figure><div class="screen crop"><img src="img/rota.png" alt="Rota with duties"></div><figcaption>Rota with duties</figcaption></figure>
+      <figure><div class="screen crop"><img src="img/assistant.png" alt="Assistant"></div><figcaption>Assistant</figcaption></figure>
+    </div>
+    <div class="cta">
+      <div>
+        <h3>See VerdFlow with your own rules</h3>
+        <p>Ask for a demonstration using your hospitals, teams and rota.</p>
+      </div>
+      <div class="brand" style="color:#fff">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7 L16 26 L27 7" fill="none" stroke="#3ef0c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="26" r="3.2" fill="#3ef0c0"/><circle cx="5" cy="7" r="2.4" fill="#fff"/><circle cx="27" cy="7" r="2.4" fill="#fff"/></svg>
+        VerdFlow
+      </div>
+    </div>
+    <p class="fine">Screens show synthetic demonstration data; no real patient data appears. VerdFlow supports the allocation of work; clinical responsibility remains with the reporting radiologist. Performance figures were measured on a single test machine and vary with hardware and message mix. © 2026 VerdFlow. All rights reserved.</p>
+  </section>
 </div>
 
 <script>
+/* On screen, scale the A4 stack to the window width; printing always uses true size. */
 (function () {
-  var box = document.getElementById('lightbox');
-  var img = document.getElementById('lightbox-img');
-  var cap = document.getElementById('lightbox-cap');
-  var opener = null;
-  document.querySelectorAll('figure button[data-full]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      opener = b;
-      img.src = b.getAttribute('data-full');
-      var inner = b.querySelector('img');
-      img.alt = inner ? inner.alt : '';
-      cap.textContent = (b.getAttribute('aria-label') || '').replace(/^Enlarge: /, '') + ' · tap or press Esc to close';
-      box.hidden = false;
-      box.focus();
-    });
-  });
-  function close() {
-    box.hidden = true;
-    img.removeAttribute('src');
-    if (opener) opener.focus();
+  var stack = document.getElementById('stack');
+  function fit() {
+    var page = stack.querySelector('.page');
+    if (!page) return;
+    var w = page.offsetWidth;
+    var avail = document.documentElement.clientWidth - 32;
+    var s = Math.min(1, avail / w);
+    stack.style.zoom = s < 1 ? String(s) : '';
   }
-  box.addEventListener('click', close);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
+  window.addEventListener('resize', fit);
+  window.addEventListener('beforeprint', function () { stack.style.zoom = ''; });
+  window.addEventListener('afterprint', fit);
+  fit();
 })();
 </script>
+
 </body>
 </html>
