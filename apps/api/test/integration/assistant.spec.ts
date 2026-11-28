@@ -56,7 +56,7 @@ describe('built-in assistant (no Claude credential)', () => {
     expect(r.engine).toBe('built-in');
     expect(r.tools.map((t) => t.name)).toEqual(['my_schedule']);
     expect(r.reply).toContain('Dr One');
-    expect(r.reply).toContain('Reporting shift');
+    expect(r.reply).toContain('Shift (reporting)');
     expect(r.reply).toMatch(/Right now you are on shift/);
   });
 
@@ -166,7 +166,7 @@ describe('Claude engine', () => {
     const r = await new AssistantService(pool, config, llm).ask(user, { message: 'my shifts this week' });
     expect(r.engine).toBe('built-in');
     expect(r.note).toContain('built-in assistant');
-    expect(r.reply).toContain('Reporting shift');
+    expect(r.reply).toContain('Shift (reporting)');
   });
 
   it('drafts a rule change for review, retrying once on validation errors, and never saves it', async () => {

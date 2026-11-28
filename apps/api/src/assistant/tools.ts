@@ -64,9 +64,9 @@ const mySchedule = tool({
     const from = input.fromDate ? new Date(`${input.fromDate}T00:00:00Z`) : new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
     const to = new Date(from.getTime() + (input.days ?? 7) * DAY);
     const [shifts, absences, now] = await Promise.all([
-      many<{ starts_at: string; ends_at: string; kind: string; note: string | null }>(
+      many<{ starts_at: string; ends_at: string; kind: string; duties: string[]; note: string | null }>(
         ctx.pool,
-        'SELECT starts_at, ends_at, kind, note FROM shifts WHERE radiologist_id = $1 AND starts_at < $3 AND ends_at > $2 ORDER BY starts_at',
+        'SELECT starts_at, ends_at, kind, duties, note FROM shifts WHERE radiologist_id = $1 AND starts_at < $3 AND ends_at > $2 ORDER BY starts_at',
         [r.id, from, to],
       ),
       many<{ kind: string; starts_at: string; ends_at: string | null }>(
@@ -86,7 +86,7 @@ const mySchedule = tool({
       radiologist: r.full_name,
       period: { from: from.toISOString().slice(0, 10), to: new Date(to.getTime() - DAY).toISOString().slice(0, 10) },
       timesShownIn: 'Europe/London',
-      shifts: shifts.map((s) => ({ starts: london(s.starts_at), ends: london(s.ends_at), type: s.kind === 'on_call' ? 'on call' : 'reporting', note: s.note })),
+      shifts: shifts.map((s) => ({ starts: london(s.starts_at), ends: london(s.ends_at), type: s.kind === 'on_call' ? 'on call' : 'reporting', duties: s.duties.map((d) => d.replace('_', ' ')), note: s.note })),
       absences: absences.map((a) => ({ type: a.kind, starts: london(a.starts_at), ends: a.ends_at ? london(a.ends_at) : 'not ended yet' })),
       now: now && {
         status: now.status,

@@ -18,8 +18,9 @@ interface Candidate {
   smart?: { estimateMinutes?: number; estimateBasis?: string; unitsToday?: number; specialtyMatch: boolean; bodyPartMatch: boolean; inMainTeam: boolean; named: boolean };
 }
 
-/** "about 25 min", "about 3 h 10 min". */
-const duration = (min: number) => (min < 90 ? `about ${min} min` : `about ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`);
+/** "under a minute", "about 25 min", "about 3 h 10 min". */
+const duration = (min: number) =>
+  min < 1 ? 'under a minute' : min < 90 ? `about ${min} min` : `about ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 
 const BASIS: Record<string, string> = {
   own_test: 'their usual time for this test',

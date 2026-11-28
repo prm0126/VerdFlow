@@ -80,7 +80,7 @@ interface ScheduleResult {
   message?: string;
   radiologist?: string;
   period?: { from: string; to: string };
-  shifts?: { starts: string; ends: string; type: string; note: string | null }[];
+  shifts?: { starts: string; ends: string; type: string; duties?: string[]; note: string | null }[];
   absences?: { type: string; starts: string; ends: string }[];
   now?: { status: string; onShift: boolean; absence: string | null; loadWorkUnits: string } | null;
 }
@@ -88,7 +88,10 @@ function describeSchedule(r: ScheduleResult): string {
   if (!r.linked) return r.message!;
   const lines = [`Here is what is scheduled for ${r.radiologist} from ${r.period!.from} to ${r.period!.to} (UK time):`];
   if (!r.shifts!.length && !r.absences!.length) lines.push('- Nothing is scheduled in that period.');
-  for (const s of r.shifts!) lines.push(`- ${s.type === 'on call' ? 'On call' : 'Reporting shift'}: ${s.starts} to ${s.ends}${s.note ? ` (${s.note})` : ''}`);
+  for (const s of r.shifts!) {
+    const duties = s.duties?.length ? s.duties.join(', ') : 'reporting';
+    lines.push(`- ${s.type === 'on call' ? 'On call' : 'Shift'} (${duties}): ${s.starts} to ${s.ends}${s.note ? ` (${s.note})` : ''}`);
+  }
   for (const a of r.absences!) lines.push(`- ${a.type[0].toUpperCase()}${a.type.slice(1)}: ${a.starts} to ${a.ends}`);
   if (r.now) {
     const can = r.now.onShift && !r.now.absence && r.now.status === 'ready';
